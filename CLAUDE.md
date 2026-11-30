@@ -858,6 +858,18 @@ by `match_title`: your score once given (status rated), else the album's place i
 library; the PRESSD figure is the plain mean of everyone's scores for it, one decimal as song
 scores are; `track_id` when any copy holds it, so a tap opens the album's Pressd page with the
 song highlighted (`track`). Progress counts scored songs. Rate now / Add act on the album.
+The third Pressd bin, a song bin too, is Pitchfork's *The 100 Best Songs of 2026* (published
+2026-11-30, `sort_order` 2; the list read once from the article's own headings, 100 → 1, into
+`data/bins/pitchfork-100-best-songs-2026.csv`, a credit of several acts written "A and B" so the
+importer's lead-artist search finds it, and a bracketed guest dropped from the title). 85 rows
+matched outright, 9 more by their lead artist only (Pitchfork credits every act), and 4 are pinned
+in the JSON's `overrides` — *@*'s "Autosmile" (an artist named only by a symbol, which the name
+check can't read), Cameron Winter's "Emperor XIII in Shades" (released only on *Live at Carnegie
+Hall*), ksuuvi's "shake n bake" (the catalog's title carries "ft. elibanss") and Eliana Glass's "On
+the Way Down", pinned to *E at Home* — the printed "(E at Home Version)" is the album's, so the
+row's title is the song's alone. Two aren't on Deezer at all and sit unmatched: Los Thuthanaka's
+"Quta (capo-kullawada)" and Tomeka Reid Quartet's "dance! skip! hop!" (iTunes only). On import, 968
+songs on 98 entries were linked, 757 of them new tracks for the audio ingest.
 Later: song bins by users, a Bins shelf in Library and on profiles, copying a bin, "where
 Pressd disagrees".
 
