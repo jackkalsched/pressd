@@ -2203,6 +2203,8 @@ export interface TopReview {
   album_name: string
   artist: string
   album_art_url?: string
+  /** Songs on the reviewed copy; absent from a server that predates it. */
+  track_count?: number
   score: number | null
   review: string
   review_at?: string

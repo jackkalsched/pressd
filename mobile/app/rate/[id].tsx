@@ -38,6 +38,7 @@ import {
   BANG_THRESHOLD,
   SKIP_THRESHOLD,
   EP_MAX_TRACKS,
+  SINGLE_MAX_TRACKS,
   isUnreleased,
   tiedTopSongs,
   libraryPercentileLabel,
@@ -174,6 +175,9 @@ export default function RatingScreen() {
     [album],
   )
   const isEP = (album?.songs.length ?? 0) <= EP_MAX_TRACKS
+  // A song (1–2 tracks) is its songs' average — nothing to weigh against the
+  // library, so no recalibration wait.
+  const isSong = (album?.songs.length ?? 0) > 0 && (album?.songs.length ?? 0) <= SINGLE_MAX_TRACKS
   const isEditing = album?.status === 'rated'
 
   const [drafts, setDrafts] = useState<string[]>([])
@@ -620,7 +624,7 @@ export default function RatingScreen() {
 
   return (
     <View style={styles.root}>
-      {submit.isPending && <RecalibratingOverlay />}
+      {submit.isPending && !isSong && <RecalibratingOverlay />}
       <AlbumBackdrop albumArtUrl={album.albumArtUrl} album={album.albumName} artist={album.artist} subtle />
       <SafeAreaView style={styles.screen} edges={['top']}>
         {/* Header: album identity + save draft */}

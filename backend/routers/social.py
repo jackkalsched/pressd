@@ -228,11 +228,11 @@ def get_top_reviews(
     }
     states = like_states(session, day_albums, user.id)
 
-    # Favorite / least-favorite track per album (highest / lowest scored song).
+    # Favorite / least-favorite track per album (highest / lowest scored song;
+    # top_bottom_songs reads only the scored ones), and how many songs the copy
+    # holds, so a card can say whether it's a song, an EP or an album.
     songs_by_album: dict[int, list[Song]] = {}
-    for s in session.exec(
-        select(Song).where(Song.album_id.in_(album_ids)).where(Song.score.is_not(None))
-    ).all():
+    for s in session.exec(select(Song).where(Song.album_id.in_(album_ids))).all():
         songs_by_album.setdefault(s.album_id, []).append(s)
 
     items = []
@@ -250,6 +250,7 @@ def get_top_reviews(
             "album_name": album.album_name,
             "artist": album.artist,
             "album_art_url": album.album_art_url,
+            "track_count": len(songs),
             "score": album.score,
             "review": album.review,
             "review_at": album.review_at.isoformat() if album.review_at else None,

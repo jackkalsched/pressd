@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, ArrowRight, Heart, MessageCircle, Check, Play, Search, CalendarDays } from 'lucide-react'
 import { fetchAlbum, fetchAlbums, fetchFeed, toggleLike, LIKE_QUERY_KEYS, fetchNewReleases, fetchTrending, resolveDeezerAlbum, resolveReleaseByName, importAlbum, fetchPredictedPicks, fetchTopReviews, fetchRecommendSuggestion, fetchBins } from '../api'
 import type { NewRelease, PredictedPick, RecommendSuggestion, TopReview } from '../api'
-import { MIN_RATED_ALBUMS, recommendedToday } from '../types'
+import { MIN_RATED_ALBUMS, recommendedToday, releaseNoun } from '../types'
 import { Cover, ScorePill, hueFromString, coverGradient } from '../components/covers'
 import HeatedDiscussions from '../components/HeatedDiscussions'
 import PassItOnCell from '../components/PassItOnCell'
@@ -957,7 +957,7 @@ function TopReviewCard({ rv, onOpen, onOpenComments, onOpenAuthor, onLike }: {
         </button>
         <div className="flex-1 min-w-0">
           <p className="m-0 text-[13px] text-(--c-4a423a)">
-            <button onClick={onOpenAuthor} className="bg-transparent border-none p-0 cursor-pointer font-semibold text-(--c-1c1917) hover:underline" style={{ font: 'inherit', fontWeight: 600 }}>{rv.author.name}</button> reviewed an album
+            <button onClick={onOpenAuthor} className="bg-transparent border-none p-0 cursor-pointer font-semibold text-(--c-1c1917) hover:underline" style={{ font: 'inherit', fontWeight: 600 }}>{rv.author.name}</button> reviewed {releaseNoun(rv.track_count)}
           </p>
           <p className="m-0 mt-px text-[11.5px] text-(--c-b3a99c)">{timeAgo(rv.review_at)}</p>
         </div>

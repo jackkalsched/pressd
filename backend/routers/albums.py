@@ -14,7 +14,7 @@ from ..deps import current_user, authorize_view, are_friends, public_user
 from ..models import Album, Song, SongAudioFeatures, PressUser, Like, Comment, OverlapSheet
 from ..scoring import (
     compute_a_score, recompute_user_scores, predictions_unlocked, BANG_THRESHOLD,
-    PREDICTION_FIELDS, SKIP_THRESHOLD, is_single_release,
+    PREDICTION_FIELDS, SKIP_THRESHOLD, SINGLE_MAX_TRACKS, is_single_release,
 )
 from ..global_rating import invalidate_cache as invalidate_global_ratings
 from ..genres import GENRES, canonical_genre, canonical_subgenre, genre_qualifier
@@ -357,7 +357,19 @@ def update_album(
     session.commit()
     session.refresh(album)
 
-    if any(k in data for k in ("theme", "replay_value", "production", "distinctness", "status")):
+    scored = [s.score for s in album.songs if s.score is not None]
+    if (album.status == "rated" and 0 < len(album.songs) <= SINGLE_MAX_TRACKS
+            and any(k in data for k in ("theme", "replay_value", "production", "distinctness", "status"))):
+        # A song (one or two tracks, Jack's rule, November 2026) is just its
+        # songs' average: no factors, nothing weighed against the library, and
+        # nothing it changes in anyone else's score — so no library rescore,
+        # and the rating screen shows no recalibration wait for it.
+        album.score = round(sum(scored) / len(scored), 2) if scored else None
+        session.add(album)
+        session.commit()
+        invalidate_global_ratings()
+        session.refresh(album)
+    elif any(k in data for k in ("theme", "replay_value", "production", "distinctness", "status")):
         # The rater's library only — the same thing changing factor weights does
         # (users.py). A new rating also nudges the userbase prior that everyone
         # else is shrunk toward, but by at most ~0.01 over a busy day, so the

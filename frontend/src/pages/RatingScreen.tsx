@@ -23,7 +23,7 @@ import {
 } from '../api'
 import {
   computeAlbumScore, songScoreColor, tiedTopSongs, libraryPercentileLabel,
-  BANG_THRESHOLD, SKIP_THRESHOLD, EP_MAX_TRACKS, isUnreleased,
+  BANG_THRESHOLD, SKIP_THRESHOLD, EP_MAX_TRACKS, SINGLE_MAX_TRACKS, isUnreleased,
 } from '../types'
 import type { Song, Album } from '../types'
 import ShareCardModal from '../components/ShareCard'
@@ -178,6 +178,9 @@ export default function RatingScreen() {
     [album],
   )
   const isEP = (album?.songs.length ?? 0) <= EP_MAX_TRACKS
+  // A song (1–2 tracks) is its songs' average — nothing to weigh against the
+  // library, so no recalibration wait.
+  const isSong = (album?.songs.length ?? 0) > 0 && (album?.songs.length ?? 0) <= SINGLE_MAX_TRACKS
   const isEditing = album?.status === 'rated'
 
   const [drafts, setDrafts] = useState<string[]>([])
@@ -654,7 +657,7 @@ export default function RatingScreen() {
 
   return (
     <div className="relative min-h-screen bg-(--c-f9f8f6) overflow-x-hidden">
-      {submit.isPending && <RecalibratingOverlay />}
+      {submit.isPending && !isSong && <RecalibratingOverlay />}
 
       {/* The record's colour, faintly, behind the top of the page — the web
           version of mobile's subtle AlbumBackdrop. */}

@@ -182,10 +182,24 @@ export function pickTopSong(album: Album): Song | null {
   return scored.reduce((best, s) => ((s.score as number) > (best.score as number) ? s : best))
 }
 
+// Releases this short are songs (singles): scored as their songs' average, kept
+// out of the library and the charts, and rated with no recalibration wait.
+// Mirrors SINGLE_MAX_TRACKS in backend/scoring.py — change both.
+export const SINGLE_MAX_TRACKS = 2
+
 export function shortReleaseLabel(album: Album): 'EP' | 'Single' | null {
   const n = album.songs.length
   if (n === 0 || n > EP_MAX_TRACKS) return null
-  return n <= 2 ? 'Single' : 'EP'
+  return n <= SINGLE_MAX_TRACKS ? 'Single' : 'EP'
+}
+
+/** What someone reviewed, by its song count: "a song", "an EP" or "an album".
+ *  An unknown count (an older server) reads as an album. */
+export function releaseNoun(trackCount: number | null | undefined): string {
+  if (!trackCount || trackCount <= 0) return 'an album'
+  if (trackCount <= SINGLE_MAX_TRACKS) return 'a song'
+  if (trackCount <= EP_MAX_TRACKS) return 'an EP'
+  return 'an album'
 }
 
 // Maps a 1–10 song score to a gradient color (dark red → dark forest green).

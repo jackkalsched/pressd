@@ -1446,6 +1446,12 @@ counts by the same rule (November 2026; it had counted singles, so someone else'
 profile on iPhone and web's Stats page read higher than their library) —
 and off userbase-wide charts, where a one-track
 release rated 10 would outrank every real album on one person's say-so.
+A single is a **song** (Jack, November 2026): rating one sets its score straight to its songs'
+average in `PATCH /albums/{id}` — no factors, no library rescore, nothing weighed against the
+library — and neither rating screen shows the recalibration wait for it (`isSong`, from
+`SINGLE_MAX_TRACKS`, which `shared/src/types.ts` restates — change both). Web For You's review
+cards say what was reviewed by its song count — "reviewed a song", "an EP" or "an album"
+(`releaseNoun`, from `/social/top-reviews`'s `track_count`).
 
 ### 6.2 The global Press'd rating, on the userbase distribution
 
