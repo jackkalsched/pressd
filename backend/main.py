@@ -1,7 +1,9 @@
+import asyncio
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import memory
 from .database import init_db
 from .routers import albums, songs, stats, search, aoty, util, audio, users, auth, social, comments, discover, public, discussions, overlap, search_all, bins
 
@@ -22,6 +24,13 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup():
     init_db()
+
+
+@app.on_event("startup")
+async def keep_memory_flat():
+    # Fewer pool threads and freed pages handed back: backend/memory.py says why.
+    memory.limit_threads()
+    app.state.trim_task = asyncio.create_task(memory.trim_forever())
 
 
 app.include_router(albums.router)
