@@ -587,6 +587,28 @@ export async function fetchRecommendSuggestion(exclude: string[] = []): Promise<
   }
 }
 
+/** Where a just-rated copy lands, for the rating reveal (GET /discover/reveal).
+ *  `suggest` are friends to pass it on to; their predicted scores chose them on
+ *  the server and are never sent. */
+export interface RatingRevealData {
+  rank: { rank: number; total: number } | null
+  friendsRated: number
+  suggest: UserInfo[]
+  wall: string[]
+}
+
+export async function fetchRatingReveal(albumId: number): Promise<RatingRevealData> {
+  const res = await apiFetch(`${BASE()}/discover/reveal/${albumId}`)
+  if (!res.ok) throw new Error('Failed to load the rating reveal')
+  const data = await res.json()
+  return {
+    rank: data.rank ?? null,
+    friendsRated: data.friends_rated ?? 0,
+    suggest: (data.suggest ?? []).map(toUserInfo),
+    wall: data.wall ?? [],
+  }
+}
+
 export async function fetchNewReleases(limit = 12): Promise<NewRelease[]> {
   const res = await apiFetch(`${BASE()}/discover/new-releases?limit=${limit}`)
   if (!res.ok) throw new Error('Failed to load new releases')

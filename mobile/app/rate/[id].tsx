@@ -2,7 +2,10 @@
 // runtime, a typed score, and Next / Skip. A list button opens every track
 // you've already scored so you can jump back and change one. After the last
 // track the four album factors are rated (skipped for EPs), then submitting
-// writes everything and surfaces the share card.
+// writes everything. A first pass ends in the reveal (components/RatingReveal):
+// the score counting up and where it lands, while it settles, then the cover
+// flies into the record's discussion. An edit, or a single, ends in the share
+// card as before.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
@@ -32,6 +35,11 @@ import {
   fetchFactorStats,
   fetchFactorWeights,
   setTopSong,
+  fetchRatingReveal,
+  fetchPeopleSheet,
+  logSheetEvent,
+  addFriend,
+  recommendAlbum,
 } from '../../lib/api'
 import {
   computeAlbumScore,
@@ -50,6 +58,8 @@ import { useAuth } from '../../lib/auth'
 import ShareCard from '../../components/ShareCard'
 import { PEOPLE_SHEET_KEY } from '../../lib/peopleSheet'
 import TopSongTiebreak from '../../components/TopSongTiebreak'
+import RatingReveal, { type PeopleActions, type RevealFacts } from '../../components/RatingReveal'
+import { startFlight, type Rect } from '../../lib/coverFlight'
 import AlbumBackdrop from '../../components/AlbumBackdrop'
 import CoverImage from '../../components/CoverImage'
 import { useDeleteAlbum } from '../../lib/useDeleteAlbum'
@@ -198,6 +208,15 @@ export default function RatingScreen() {
   // or more tracks reached, waiting on the user to say which one counts.
   const [tiebreak, setTiebreak] = useState<Album | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The reveal, for a first pass of anything but a single: up from the moment
+  // the rating is submitted (score null until it lands), its facts filled in as
+  // each request answers.
+  const [revealing, setRevealing] = useState(false)
+  const revealingRef = useRef(false)
+  const [revealScore, setRevealScore] = useState<number | null>(null)
+  const [revealFacts, setRevealFacts] = useState<RevealFacts>({})
+  const [wall, setWall] = useState<string[]>([])
+  const sheetIdRef = useRef<number | null>(null)
 
   // Seed once the album arrives, carried scores included, and resume at the
   // first track that genuinely needs a score. The rules are shared with web
@@ -418,7 +437,81 @@ export default function RatingScreen() {
     router.replace({ pathname: '/album/[id]', params: { id: String(albumId) } })
   }
 
+  // The reveal's facts, all at once after the rating lands. Each fails to
+  // "nothing to say" rather than holding the sequence.
+  const loadReveal = (score: number | null) => {
+    setRevealScore(score)
+    fetchRatingReveal(albumId)
+      .then((r) => {
+        setWall(r.wall)
+        setRevealFacts((f) => ({
+          ...f,
+          rank: r.rank,
+          friends: r.friendsRated,
+          suggest: r.suggest.map((u) => ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl ?? undefined })),
+        }))
+      })
+      .catch(() => setRevealFacts((f) => ({ ...f, rank: null, friends: null, suggest: null })))
+    // The people sheet this rating owed moves onto the reveal, when it is this
+    // record's; the sheet itself then never opens (the reveal logs `shown`).
+    fetchPeopleSheet()
+      .then((sheet) => {
+        if (sheet && sheet.album.id === albumId && sheet.people.length > 0) {
+          sheetIdRef.current = sheet.sheetId
+          setRevealFacts((f) => ({ ...f, people: { raters: sheet.raters, people: sheet.people } }))
+        } else {
+          setRevealFacts((f) => ({ ...f, people: null }))
+        }
+      })
+      .catch(() => setRevealFacts((f) => ({ ...f, people: null })))
+  }
+
+  const sheetEvent = (action: 'shown' | 'add' | 'open_profile', target?: number) => {
+    const id = sheetIdRef.current
+    if (id != null) logSheetEvent(id, action, target).catch(() => {})
+  }
+
+  const peopleActions: PeopleActions = {
+    onShown: () => sheetEvent('shown'),
+    onAdd: async (id) => {
+      await addFriend(userId, id)
+      sheetEvent('add', id)
+      queryClient.invalidateQueries({ queryKey: ['friends'] })
+    },
+    onOpenProfile: (id) => {
+      sheetEvent('open_profile', id)
+      router.replace({ pathname: '/album/[id]', params: { id: String(albumId) } })
+      router.push({ pathname: '/friend/[id]', params: { id: String(id) } })
+    },
+  }
+
+  // Continue: the cover flies from the reveal into the record's discussion,
+  // which opens around it; back from there is the album page.
+  const finishReveal = (cover: Rect | null) => {
+    if (!album) return
+    const flightKey = `thread:${albumId}`
+    if (cover) startFlight({ key: flightKey, artUrl: album.albumArtUrl ?? null, from: cover })
+    queryClient.invalidateQueries({ queryKey: PEOPLE_SHEET_KEY })
+    router.replace({ pathname: '/album/[id]', params: { id: String(albumId) } })
+    router.push({
+      pathname: '/thread/[subject]',
+      params: {
+        subject: 'album',
+        artist: album.artist,
+        album: album.albumName,
+        title: album.albumName,
+        ...(cover ? { flight: flightKey } : {}),
+        ...(album.albumArtUrl ? { art: album.albumArtUrl } : {}),
+      },
+    })
+  }
+
   const submit = useMutation({
+    onMutate: () => {
+      const reveal = !isEditing && !isSong
+      revealingRef.current = reveal
+      if (reveal) setRevealing(true)
+    },
     mutationFn: async () => {
       await persist('rated')
       // After the rating, never as part of it: a note is a consequence of
@@ -436,16 +529,28 @@ export default function RatingScreen() {
       queryClient.invalidateQueries({ queryKey: ['album', albumId] })
       const fresh = await fetchAlbum(albumId).catch(() => null)
       if (!fresh) {
+        revealingRef.current = false
+        setRevealing(false)
         closeFlow()
         return
       }
-      // Ask about a tie before the share card, since the card is one of the
-      // things that has to name a single favourite.
+      // Ask about a tie first, since the share card and the reveal's count-up
+      // both follow from the one favourite.
       if (tiedTopSongs(fresh).length > 1) setTiebreak(fresh)
+      else if (revealingRef.current) loadReveal(fresh.score ?? null)
       else setShareAlbum(fresh)
     },
-    onError: () => setError('Could not save your rating. Please try again.'),
+    onError: () => {
+      revealingRef.current = false
+      setRevealing(false)
+      setError('Could not save your rating. Please try again.')
+    },
   })
+
+  const afterTiebreak = (a: Album) => {
+    if (revealingRef.current) loadReveal(a.score ?? null)
+    else setShareAlbum(a)
+  }
 
   // Recording the pick shouldn't be able to cost someone their share card, so a
   // failure here falls through to it rather than stranding them on the dialog.
@@ -456,11 +561,11 @@ export default function RatingScreen() {
     // card doesn't depend on the response shape of an endpoint it never reads
     // directly.
     onSuccess: (_updated, songId) => {
-      setShareAlbum(tiebreak ? { ...tiebreak, topSongId: songId } : null)
+      if (tiebreak) afterTiebreak({ ...tiebreak, topSongId: songId })
     },
     // A failed write shouldn't cost them the card, and shouldn't claim a pick
     // that never landed either.
-    onError: () => setShareAlbum(tiebreak),
+    onError: () => { if (tiebreak) afterTiebreak(tiebreak) },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['album', albumId] })
       queryClient.invalidateQueries({ queryKey: ['reviews'] })
@@ -548,7 +653,7 @@ export default function RatingScreen() {
         busy={chooseTopSong.isPending}
         onPick={(songId) => chooseTopSong.mutate(songId)}
         onSkip={() => {
-          setShareAlbum(tiebreak)
+          afterTiebreak(tiebreak)
           setTiebreak(null)
         }}
       />
@@ -624,7 +729,23 @@ export default function RatingScreen() {
 
   return (
     <View style={styles.root}>
-      {submit.isPending && !isSong && <RecalibratingOverlay />}
+      {submit.isPending && !isSong && !revealing && <RecalibratingOverlay />}
+      {revealing && (
+        <RatingReveal
+          albumName={album.albumName}
+          artist={album.artist}
+          artUrl={album.albumArtUrl ?? null}
+          score={revealScore}
+          facts={revealFacts}
+          canContinue
+          onSend={async (friendId, note) => {
+            await recommendAlbum(albumId, friendId, userId, note)
+          }}
+          people={peopleActions}
+          onContinue={finishReveal}
+          wall={wall}
+        />
+      )}
       <AlbumBackdrop albumArtUrl={album.albumArtUrl} album={album.albumName} artist={album.artist} subtle />
       <SafeAreaView style={styles.screen} edges={['top']}>
         {/* Header: album identity + save draft */}

@@ -283,6 +283,12 @@ the record in any edition (`subject_key`); a random pair avoiding recent ones; n
 friend's predicted score is never sent** (it's built from their ratings): the response is the album
 and `public_user` only. Client side: `.claude/rules/design-cross-platform.md`.
 
+**Rating reveal** (`discover.rating_reveal`, `GET /discover/reveal/{album_id}`, owner only): the
+copy's rank among the caller's rated albums (singles out), accepted friends with a rated copy by
+`subject_key` (blocks out), up to `REVEAL_SUGGEST` (3) friends by Pass it on's rule for this one
+record (random order, predicted score never sent), and up to `REVEAL_WALL` (30) of the caller's covers.
+Client side: `mobile/CLAUDE.md`.
+
 **Recommend** (`albums.recommend_album`): refuses without a tracklist; fills in whatever the
 recipient's shell copy is missing but leaves anything they've engaged with alone.
 

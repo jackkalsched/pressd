@@ -30,6 +30,7 @@ import { wireAppStateFocus } from '../lib/refresh'
 import { getMessaging, setBackgroundMessageHandler } from '@react-native-firebase/messaging'
 import PhoneSheet from '../components/PhoneSheet'
 import { PeopleSheetHost } from '../components/PeopleSheet'
+import { CoverFlightHost } from '../components/CoverFlight'
 import { colors } from '../theme/tokens'
 import WhatsNewSheet from '../components/WhatsNewSheet'
 import { whatsNewOwed } from '@pressd/shared/whatsNew'
@@ -171,6 +172,7 @@ function RootNavigator() {
         learns from the launch refresh that the prompt is owed can't have
         the sheet already up underneath it. */}
     <NotifyPromptSheet visible={otherPromptsDone && !whatsNewDue && !onHeldScreen && notifyOwed && pushUnasked === true} />
+    <CoverFlightHost />
     <PeopleSheetHost
       held={
         !pastFirstRun || user.usernameChosen === false ||

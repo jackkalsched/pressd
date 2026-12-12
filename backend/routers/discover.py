@@ -544,6 +544,106 @@ def recommend_suggestion(
     }
 
 
+# The rating reveal (iPhone, December 2026): what a first pass lands on, shown
+# while the score settles instead of a wait. Friends to pass it on to, at most
+# this many; the cover wall behind it, at most this many covers.
+REVEAL_SUGGEST = 3
+REVEAL_WALL = 30
+
+
+@router.get("/reveal/{album_id}")
+def rating_reveal(
+    album_id: int,
+    user: PressUser = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    """Where a just-rated copy lands, for the rating reveal, in one request.
+
+    - `rank`: its place among the caller's rated albums, best first, singles
+      left out as the library leaves them out (null for a single, or unscored).
+    - `friends_rated`: accepted friends with a rated copy of the record in any
+      edition (`subject_key`), blocked people left out either way.
+    - `suggest`: up to REVEAL_SUGGEST friends to pass it on to, by Pass it on's
+      rule scoped to this record: at least MIN_RATED_ALBUMS rated, predicted
+      above PASS_ON_MIN_PREDICTED, no copy in any edition. The prediction picks
+      them and is never sent, as /recommend-suggestion holds.
+    - `wall`: the caller's rated covers, newest first, for the backdrop.
+
+    Owner only: a reveal is the rater's own moment.
+    """
+    import random
+    from ..blocks import blocked_ids
+
+    album = session.get(Album, album_id)
+    if not album or album.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Album not found")
+
+    n = select(func.count(Song.id)).where(Song.album_id == Album.id).scalar_subquery()
+    rated = session.exec(
+        select(Album.id, Album.score, Album.album_art_url, Album.rated_at)
+        .where(Album.user_id == user.id, Album.status == "rated", (n == 0) | (n > 2))
+    ).all()
+    rank = None
+    if album.score is not None and any(r[0] == album.id for r in rated):
+        scored = [r for r in rated if r[1] is not None]
+        rank = {"rank": 1 + sum(1 for r in scored if r[1] > album.score), "total": len(scored)}
+
+    wall = [r[2] for r in sorted(
+        (r for r in rated if r[2]),
+        key=lambda r: (r[3] is not None, r[3] or 0, r[0]),
+        reverse=True,
+    )][:REVEAL_WALL]
+
+    links = session.exec(
+        select(Friendship).where(
+            Friendship.status == "accepted",
+            (Friendship.user_id_a == user.id) | (Friendship.user_id_b == user.id),
+        )
+    ).all()
+    blocked = blocked_ids(session, user.id)
+    friend_ids = [f.user_id_b if f.user_id_a == user.id else f.user_id_a for f in links]
+    friend_ids = [f for f in friend_ids if f not in blocked]
+    if not friend_ids:
+        return {"rank": rank, "friends_rated": 0, "suggest": [], "wall": wall}
+
+    subject = album.subject_key or subject_key_album(album.artist or "", album.album_name or "")
+    copies = session.exec(
+        select(Album.user_id, Album.status).where(
+            Album.user_id.in_(friend_ids), Album.subject_key == subject,
+        )
+    ).all()
+    owners = {u for u, _ in copies}
+    friends_rated = len({u for u, s in copies if s == "rated"})
+
+    rated_counts = dict(session.exec(
+        select(Album.user_id, func.count()).where(
+            Album.user_id.in_(friend_ids), Album.status == "rated"
+        ).group_by(Album.user_id)
+    ).all())
+    eligible = [f for f in friend_ids if f not in owners and rated_counts.get(f, 0) >= MIN_RATED_ALBUMS]
+    picked: list[int] = []
+    # Sending needs a tracklist (recommend_album refuses without one).
+    has_songs = session.exec(select(Song.id).where(Song.album_id == album.id).limit(1)).first() is not None
+    if eligible and has_songs:
+        picked = list(session.exec(
+            select(AlbumPrediction.user_id).where(
+                AlbumPrediction.user_id.in_(eligible),
+                AlbumPrediction.album_key == album_key(album.artist or "", album.album_name or ""),
+                AlbumPrediction.predicted_score > PASS_ON_MIN_PREDICTED,
+            )
+        ).all())
+        # Random among those who qualify, so the same friend doesn't lead every time.
+        random.shuffle(picked)
+        picked = picked[:REVEAL_SUGGEST]
+    people = {u.id: u for u in session.exec(select(PressUser).where(PressUser.id.in_(picked))).all()} if picked else {}
+    return {
+        "rank": rank,
+        "friends_rated": friends_rated,
+        "suggest": [public_user(people[i]) for i in picked if i in people],
+        "wall": wall,
+    }
+
+
 @router.get("/deezer/{deezer_id}")
 async def resolve_deezer_album(
     deezer_id: int,

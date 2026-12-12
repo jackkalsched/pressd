@@ -107,6 +107,10 @@ dead end.** After rating, the album pages preview the room's top three posts (so
 
 ## Thread screens
 
+iPhone's thread page takes `flight` and `art` params from the rating reveal: its top-bar cover
+(`FlightTarget`) catches the cover flying from the reveal and the room fades in once it lands
+(`useFlightLand`, `useFlightPhase`; `mobile/CLAUDE.md`).
+
 Client functions (`shared/src/api.ts`): `resolveThread`, `fetchThreadPosts`, `createThreadPost`,
 `replyToPost`, `fetchReplies`, `votePost`, `reportPost`, `flagSpoiler`, `deletePost`,
 `fetchDiscussionFeed`, `fetchHeated`, `fetchThreadPreview`, `fetchPostAuthorRating`.

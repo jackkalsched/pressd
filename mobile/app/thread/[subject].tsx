@@ -40,6 +40,7 @@ import FullReviewSheet from '../../components/FullReviewSheet'
 import { useOpenProfile } from '../../lib/useOpenProfile'
 import VoteButtons, { ReplyBubble } from '../../components/VoteButtons'
 import { threadKey } from '../../lib/refresh'
+import { FlightTarget, useFlightLand, useFlightPhase } from '../../components/CoverFlight'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, useScoreColor, scoreColor } from '../../theme/tokens'
 
 // Matches the red For You uses for a worst track.
@@ -60,11 +61,15 @@ const LOCKED_COPY: Record<string, string> = {
 export default function ThreadScreen() {
   const scrollRef = useRef<ScrollView>(null)
   const tc = useColors()
-  const { subject, artist, album, title, post: postParam } = useLocalSearchParams<{
+  const { subject, artist, album, title, post: postParam, flight: flightParam, art: artParam } = useLocalSearchParams<{
     subject: string
     artist?: string
     album?: string
     title?: string
+    /** Arriving from the rating reveal: the cover flight this page's cover catches. */
+    flight?: string
+    /** The record's cover, so it is drawn (and catches the flight) before the thread loads. */
+    art?: string
     /** Arriving from a review's reply count (For You): scroll to this post. */
     post?: string
   }>()
@@ -169,6 +174,19 @@ export default function ThreadScreen() {
   const posts = page?.posts ?? []
   const locked = meta && !meta.canRead
 
+  // Arriving from the rating reveal: the top bar's cover catches the flying
+  // cover, and the room opens around it once it has landed.
+  const flightKey = flightParam || null
+  const artUrl = meta?.artUrl ?? artParam ?? null
+  useFlightLand(flightKey, artUrl ? true : metaLoading ? false : 'none')
+  const flightPhase = useFlightPhase(flightKey)
+  const roomOpen = flightPhase == null || flightPhase === 'landed'
+  const [room] = useState(() => new Animated.Value(flightKey ? 0 : 1))
+  useEffect(() => {
+    if (!roomOpen) return
+    Animated.timing(room, { toValue: 1, duration: 420, useNativeDriver: true }).start()
+  }, [roomOpen, room])
+
   return (
     <View style={styles.root}>
       <SafeAreaView style={styles.screen} edges={['top']}>
@@ -188,8 +206,14 @@ export default function ThreadScreen() {
             accessibilityRole="link"
             accessibilityLabel={`Open ${meta?.title || title || 'the album'} on Pressd`}
           >
-            {meta?.artUrl ? (
-              <Image source={{ uri: meta.artUrl }} style={styles.art} contentFit="cover" />
+            {artUrl ? (
+              flightKey ? (
+                <FlightTarget flightKey={flightKey} style={styles.artBox} clipStyle={styles.artClip}>
+                  <Image source={{ uri: artUrl }} style={styles.artFill} contentFit="cover" />
+                </FlightTarget>
+              ) : (
+                <Image source={{ uri: artUrl }} style={styles.art} contentFit="cover" />
+              )
             ) : null}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.topTitle} numberOfLines={1}>
@@ -202,6 +226,7 @@ export default function ThreadScreen() {
           </Pressable>
         </View>
 
+        <Animated.View style={{ flex: 1, opacity: room }}>
         {metaLoading ? (
           <View style={styles.center}><VinylSpinner size={64} /></View>
         ) : locked ? (
@@ -327,6 +352,7 @@ export default function ThreadScreen() {
             )}
           </KeyboardAvoidingView>
         )}
+        </Animated.View>
       </SafeAreaView>
     </View>
   )
@@ -938,6 +964,9 @@ const styles = StyleSheet.create({
   backBtn: { paddingVertical: 4 },
   topRecord: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   art: { width: 34, height: 34, borderRadius: radii.sm, backgroundColor: colors.inset },
+  artBox: { width: 34, height: 34 },
+  artClip: { borderRadius: radii.sm, overflow: 'hidden', backgroundColor: colors.inset },
+  artFill: { width: '100%', height: '100%' },
   topTitle: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },
   topSub: { fontFamily: fonts.body, fontSize: 12, color: colors.inkTertiary },
 

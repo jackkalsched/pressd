@@ -100,6 +100,8 @@ outrun the window.
   for EPs, the review, autosave, `TopSongTiebreak`, the share card); the desktop difference is a rail
   holding the running average and tracklist. While a rating settles it shows the large spinner over
   `useRecalibrationMessage`; neither platform shows that wait for a single (`isSong`).
+  **Gap:** iPhone replaces that wait on a first pass with the rating reveal (`mobile/CLAUDE.md`,
+  `GET /discover/reveal/{id}`); web has no reveal yet.
 - `lib/trackHighlight.ts`: `AlbumDetail` (your copy, only when rated) and `CommunityAlbum` read
   `?track=`; the row with that `data-track-id` scrolls to the middle and plays `flash` once.
 

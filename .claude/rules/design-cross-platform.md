@@ -8,6 +8,7 @@ paths:
   - "frontend/src/pages/Charts.tsx"
   - "frontend/src/pages/Library.tsx"
   - "frontend/src/pages/RatingScreen.tsx"
+  - "mobile/components/RatingReveal.tsx"
   - "frontend/src/components/VinylSpinner.tsx"
   - "frontend/src/components/PredictedScore.tsx"
   - "frontend/src/components/RateNowButton.tsx"
@@ -78,7 +79,8 @@ search's skeleton rows (`search.md`).
 While a rating settles, both rating screens show it large over `useRecalibrationMessage`
 (`shared/src/hooks/useRecalibration.ts`): two status lines, then `RECALIBRATION_NUDGES` (reviews,
 friends, recommending, the room, the charts, the shelf) shuffled, cycling every 3.6s, never "Almost
-there…", no subtext. Not shown for a single.
+there…", no subtext. Not shown for a single. On iPhone a first pass shows the rating reveal instead
+(`mobile/CLAUDE.md`); edits keep this wait. Web has no reveal yet.
 
 ## Predicted scores (`PredictedScore`, one per platform)
 
