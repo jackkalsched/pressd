@@ -38,7 +38,7 @@ from ..trackkeys import same_album
 # A floor, not a lock: it keeps strangers out, but it does not stop a signed-in
 # user calling /backfill-genres?override=true. The seven maintenance routes have
 # no business being HTTP endpoints at all and belong beside run_audio_ingest.sh
-# — see CLAUDE.md §11.
+# — see backend/CLAUDE.md.
 router = APIRouter(
     prefix="/util",
     tags=["util"],

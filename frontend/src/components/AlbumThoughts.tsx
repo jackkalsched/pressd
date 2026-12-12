@@ -1,5 +1,5 @@
 // The line on the album page that leads into a record's discussion.
-// PLAN_discussions.md §10, §4.1.
+// .claude/rules/threads-reviews-likes.md
 //
 // Narrower than mobile's version on purpose. There the same row does two jobs —
 // it invites you to write a review when you have none, and takes you to the

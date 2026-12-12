@@ -2,7 +2,7 @@
 // social surface: this is where people who have heard the same record argue
 // about it. Reading and posting need the same thing (you finished it), so a
 // locked subject draws the lock instead of its contents.
-// PLAN_discussions.md §4, §5, §6. Mirror of mobile/app/thread/[subject].tsx.
+// .claude/rules/threads-reviews-likes.md. Mirror of mobile/app/thread/[subject].tsx.
 //
 // The web adaptations are input-shaped, not feature-shaped: mobile's long-press
 // action sheet becomes an overflow button that appears on hover or focus, and

@@ -241,7 +241,7 @@ class Album(SQLModel, table=True):
     # Which record this copy is, across every user's spelling of it —
     # trackkeys.subject_key_album. Stored rather than computed on read because
     # a discussion post has to resolve its author's copy of the subject on
-    # every read (PLAN_discussions.md §2.3), and that join needs an index.
+    # every read (.claude/rules/threads-reviews-likes.md), and that join needs an index.
     # Nullable: rows predating the backfill, and any insert that forgets, read
     # as "unresolved" rather than silently joining to the wrong record.
     subject_key: Optional[str] = Field(default=None, index=True)
@@ -261,7 +261,7 @@ def _sync_album_subject_key(mapper, connection, target: "Album") -> None:
     all of them right up until the fifth path is added. A stale subject_key is
     worse than a missing one — it silently files a copy under the wrong record.
 
-    Pure string work (PLAN_discussions.md §2.2), so running it on every write
+    Pure string work (.claude/rules/threads-reviews-likes.md), so running it on every write
     costs nothing worth optimising away.
     """
     target.subject_key = subject_key_album(target.artist or "", target.album_name or "")
@@ -586,7 +586,7 @@ class PushToken(SQLModel, table=True):
     last_seen_at: datetime = Field(default_factory=datetime.utcnow)
 
 
-# ── Discussions (PLAN_discussions.md §3) ─────────────────────────────────────
+# ── Discussions (.claude/rules/threads-reviews-likes.md) ─────────────────────────────────────
 
 class Thread(SQLModel, table=True):
     """One room per subject: a record, an artist, or a single recording.
@@ -747,7 +747,7 @@ class OverlapEvent(SQLModel, table=True):
 
 
 class Bin(SQLModel, table=True):
-    """A themed collection of records or songs (docs/superpowers/specs/2026-11-11-bins-design.md).
+    """A themed collection of records or songs (.claude/rules/bins.md).
 
     Curated bins are Pressd's, made from a published list by worker/import_bin.py
     and never written through the API: `owner_id` is null and the source is

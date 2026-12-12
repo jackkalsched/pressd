@@ -626,7 +626,7 @@ function ReviewsTab() {
  *
  *  Replies to you are not friend-scoped and are marked — anyone who has rated
  *  the record can answer you, and hiding that would leave you looking like you
- *  ignored them. PLAN_discussions.md §9.
+ *  ignored them (.claude/rules/threads-reviews-likes.md).
  */
 function DiscussionsTab() {
   const { data, isLoading } = useQuery({

@@ -93,7 +93,7 @@ export function ScorePill({ score, big, xl }: {
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         minWidth, color: songScoreColor(score),
-        // Scores are Playfair, as on iPhone (CLAUDE.md §12).
+        // Score figures come from .font-display (Bricolage), as on iPhone (frontend/CLAUDE.md, type).
         fontFamily: "var(--font-figures), 'Playfair Display', serif", fontWeight: 700, fontSize, flexShrink: 0,
       }}
     >

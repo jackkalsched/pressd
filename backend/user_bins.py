@@ -1,4 +1,4 @@
-"""User bins: the rules (docs/superpowers/specs/2026-11-13-user-bins-design.md).
+"""User bins: the rules (.claude/rules/bins.md).
 
 The pure half, stdlib only and no database, so tests/test_user_bins.py can pin
 every rule; the router does the reading and writing. A user's bin is private

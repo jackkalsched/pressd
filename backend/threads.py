@@ -1,4 +1,4 @@
-"""Thread creation and the review→post mirror (PLAN_discussions.md §3, §5.1).
+"""Thread creation and the review→post mirror (.claude/rules/threads-reviews-likes.md).
 
 Lives outside `routers/` because two routers need it: `discussions` creates a
 thread when someone posts, and `albums` has to keep a written review in step
@@ -235,7 +235,7 @@ def sync_comment_post(session: Session, comment, album) -> None:
 
     Only ever called for *new* comments. The existing rows were written under a
     friends-only expectation and are never backfilled: publishing them after the
-    fact would be a privacy regression, not a feature (PLAN_discussions.md §3.1).
+    fact would be a privacy regression, not a feature (.claude/rules/threads-reviews-likes.md).
     """
     from .deps import thread_access
 

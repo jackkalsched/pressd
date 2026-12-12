@@ -1489,7 +1489,7 @@ def publish_thoughts(
     session: Session = Depends(get_session),
 ):
     """Publish what was written during the rating flow: a review, and a note on
-    any number of tracks (PLAN_discussions.md §7.3).
+    any number of tracks (.claude/rules/threads-reviews-likes.md).
 
     One request, and the fan-out happens here. The client must not loop over
     tracks firing a post each: a dropped connection halfway through would lose

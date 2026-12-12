@@ -293,7 +293,7 @@ export function computeAlbumScore(
   return Math.round(Math.min(10, Math.max(1, composite)) * 10_000) / 10_000
 }
 
-// ── Discussions (PLAN_discussions.md §5) ─────────────────────────────────────
+// ── Discussions (.claude/rules/threads-reviews-likes.md) ─────────────────────────────────────
 
 export type SubjectType = 'album'
 export type ThreadSort = 'newest' | 'popular' | 'all'
@@ -385,7 +385,7 @@ export interface ThreadPage {
   nextCursor: string | null
 }
 
-/** A record people are actively writing about (PLAN_discussions.md §8).
+/** A record people are actively writing about (.claude/rules/threads-reviews-likes.md).
  *  The tag booleans are decided server-side so the two clients cannot drift
  *  apart on what "controversial" means. */
 /** The room's mood, decided by the server (discover.py, `_mood`): divided when

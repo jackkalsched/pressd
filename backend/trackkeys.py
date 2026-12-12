@@ -154,7 +154,7 @@ def same_album(want_name: str, want_artist: str, got_name: str, got_artist: str)
     )
 
 
-# ── Discussion subject keys (PLAN_discussions.md §2.2) ───────────────────────
+# ── Discussion subject keys (.claude/rules/threads-reviews-likes.md) ───────────────────────
 # One thread per record, per artist, per recording. The grouping question here
 # is the opposite of `album_key`'s: that one is a *stored* unique key on
 # albumfactors/albumprediction and must stay byte-stable, so it cannot strip

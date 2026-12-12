@@ -1,4 +1,4 @@
-"""Discussion threads on records, artists and tracks (PLAN_discussions.md §5).
+"""Discussion threads on records (.claude/rules/threads-reviews-likes.md).
 
 Userbase-wide, unlike everything else social here: the friends-scoped surfaces
 exist so you can see what people you know are listening to, and this exists so
@@ -46,7 +46,7 @@ PAGE_SIZE = 25
 # one determined tapper cannot reach them alone (§4.3).
 REPORTS_TO_HIDE = 5
 
-# Artist threads were built and then dropped (PLAN_discussions.md §17); the
+# Artist threads were built and then dropped (Jack's decision); the
 # code that served them is gone rather than left dormant.
 SUBJECT_TYPES = ("album",)
 
@@ -472,7 +472,7 @@ def create_reply(
     session.refresh(reply)
 
     # Someone answered you: the one thing worth interrupting a person for
-    # (PLAN_discussions.md §11). Deliberately not "someone liked your post" or
+    # (.claude/rules/threads-reviews-likes.md). Deliberately not "someone liked your post" or
     # "new activity in a thread you read" — those are how a music app turns
     # into a notification you swipe away without reading.
     #

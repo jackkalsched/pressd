@@ -71,7 +71,7 @@ def test_final_score_column_follows_its_weight():
     assert not [k for k in build_cells(rows, {**COLUMN_WEIGHTS, "A": 0.0})[1] if k.startswith("A:")]
     on = build_cells(rows, {"A": 1.0})[1]
     assert set(on) == {"A:album1", "A:album2"}
-    # On by default: the checkpoint's winning baseline configuration (spec §3.7).
+    # On by default: the checkpoint's winning baseline configuration (.claude/rules/taste-overlap.md).
     assert {k for k in build_cells(rows)[1] if k.startswith("A:")} == {"A:album1", "A:album2"}
 
 

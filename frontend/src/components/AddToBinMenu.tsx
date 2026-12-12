@@ -1,4 +1,4 @@
-// Add to bin… on an album page — your copy and the community view (spec §5),
+// Add to bin… on an album page — your copy and the community view (.claude/rules/bins.md),
 // never inside the rating flow. A dropdown of your own bins, plus New bin,
 // which makes one and puts this album in it.
 //

@@ -15,7 +15,7 @@ Idempotent — a comment already carrying `post_id` is skipped.
     python -m backend.backfill_comment_posts [--dry-run]
 
 **This publishes text that was written friends-only.** That was a deliberate
-call (see PLAN_discussions.md §16); it is not a decision this script should be
+call (see .claude/rules/threads-reviews-likes.md); it is not a decision this script should be
 re-run to make casually.
 """
 

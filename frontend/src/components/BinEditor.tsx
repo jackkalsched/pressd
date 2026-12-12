@@ -1,4 +1,4 @@
-// Your bin's edit mode (spec §5): its title, description, ranked or not,
+// Your bin's edit mode (.claude/rules/bins.md): its title, description, ranked or not,
 // Private / Public, its own picture, and its records — dragged into order,
 // taken out, each with a note — plus Add albums, from your library or the
 // catalogs (Add an album's search). Every change is its own request and the

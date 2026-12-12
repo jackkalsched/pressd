@@ -1,8 +1,8 @@
 """Taste overlap on the surfaces: the number on a profile, and the people sheet owed
-after a first rating (spec §5).
+after a first rating (.claude/rules/taste-overlap.md).
 
 **The profile number** (`GET /users/{id}/overlap`) is the stored pair, or 50 with no
-reason when there is no row: a missing row is 50 (spec §8), and a no-evidence 50 looks
+reason when there is no row: a missing row is 50, and a no-evidence 50 looks
 exactly like a measured one. Profiles are public, so any signed-in user may ask about
 anyone. Yourself is null.
 

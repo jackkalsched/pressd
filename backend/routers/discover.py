@@ -584,7 +584,7 @@ async def resolve_deezer_album(
     }
 
 
-# ── Heated discussions (PLAN_discussions.md §8) ──────────────────────────────
+# ── Heated discussions (.claude/rules/threads-reviews-likes.md) ──────────────────────────────
 # Records people are actively writing about, ranked by review activity rather
 # than by disagreement. Disagreement survives as a *tag* rather than the sort:
 # spread is a real signal but a slow-moving one, and a section that never

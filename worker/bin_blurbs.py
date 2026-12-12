@@ -18,7 +18,7 @@ file to the database — so correcting a blurb is editing the file and running
 this again. --dry-run asks Claude and prints, writing neither.
 
 The database connection is held only to read the entries and to write the
-notes, never across a Claude call (CLAUDE.md §7, connection discipline).
+notes, never across a Claude call (worker/CLAUDE.md, connection discipline).
 """
 import argparse
 import json

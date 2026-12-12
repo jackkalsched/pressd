@@ -145,7 +145,7 @@ def viewable_user_id(
     return target
 
 
-# ── Discussion access (PLAN_discussions.md §4.1) ─────────────────────────────
+# ── Discussion access (.claude/rules/threads-reviews-likes.md) ─────────────────────────────
 # A thread is a room of people who have actually heard the thing. Reading and
 # posting carry the same requirement, deliberately: a thread on a record the
 # viewer is halfway through is the most spoiler-prone surface in the app, and

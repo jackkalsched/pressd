@@ -42,7 +42,7 @@ export default function AlbumCard({ album, showActions = true }: Props) {
   //
   // The card leaves every cached album list the moment the second click lands,
   // rather than waiting for a refetch to drop it. That wait was the bug: with the
-  // database pool saturated (CLAUDE.md §10, P8) the refetch could fail, the card
+  // database pool saturated (backend/CLAUDE.md, P8) the refetch could fail, the card
   // stayed put, and a delete that had already succeeded looked like it had done
   // nothing — so people clicked again, and one album logged four DELETEs. A
   // failed delete puts the lists back and says so.

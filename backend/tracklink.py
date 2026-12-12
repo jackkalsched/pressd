@@ -241,7 +241,7 @@ def link_unlinked(con) -> dict[int, int]:
 # ── Bin entries (November 2026) ──────────────────────────────────────────────
 # A bin's record is in the catalog before anyone owns a copy, so its songs need
 # Tracks of their own for the audio ingest to fetch and catalog_predict to score
-# (CLAUDE.md §5, Bins). They are keyed exactly as the copy a bin's Add makes
+# (.claude/rules/bins.md). They are keyed exactly as the copy a bin's Add makes
 # would be — the entry's artist and title, the stored tracklist's songs and
 # credits (bins.copy_data) — so that copy, or any edition of the record imported
 # from search, links to the same tracks and reuses their audio.

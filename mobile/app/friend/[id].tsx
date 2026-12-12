@@ -154,7 +154,7 @@ export default function FriendProfile() {
   const theyAsked = !!requests?.incoming.some((u) => u.id === fid)
   const [friendBusy, setFriendBusy] = useState(false)
 
-  // How alike your taste is (spec §5.1) — anyone's profile but your own.
+  // How alike your taste is (.claude/rules/taste-overlap.md) — anyone's profile but your own.
   const { data: overlap } = useQuery({
     queryKey: ['overlap', user?.id, fid],
     queryFn: () => fetchOverlap(fid),

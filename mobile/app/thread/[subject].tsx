@@ -2,7 +2,7 @@
 // Userbase-wide, unlike the rest of the social surface: this is where people
 // who have heard the same thing argue about it. Reading and posting need the
 // same thing (you finished it), so a locked thread shows the lock instead of
-// its contents. PLAN_discussions.md §4, §5, §6.
+// its contents. .claude/rules/threads-reviews-likes.md
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Animated, DynamicColorIOS, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type View as RNView } from 'react-native'
 import VinylSpinner from '../../components/VinylSpinner'

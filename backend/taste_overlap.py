@@ -16,7 +16,7 @@ says; the percentage is the model's output.
 Cells are already z-scored per column type, so there is no user bias term here; only
 the item bias is removed before solving.
 
-`reason_for` is the line under the number (spec §5.3): a fixed template naming
+`reason_for` is the line under the number (.claude/rules/taste-overlap.md): a fixed template naming
 something real the pair has in common, never an LLM's words. It follows the number's
 band, so a 24% never says "you both put *X* near the top", and which of a few fixed
 phrasings a pair gets is set by its seed, so the line doesn't change wording night to
@@ -37,7 +37,7 @@ REG = 5.0                   # ridge on the fold-in solve
 EVIDENCE_K = 10.0           # shared weight at which r keeps half its strength
 BRIDGE_WEIGHT = 0.5         # evidence per third user who shares a column with both
 BRIDGE_CAP = 10
-GAMMA = 0.5                 # curve exponent: the checkpoint's choice for the baseline (spec §3.7)
+GAMMA = 0.5                 # curve exponent: the checkpoint's choice for the baseline
 SMOOTH_ALPHA = 0.3          # how far a displayed percent moves toward a new one per night
 
 # The reason line, on each user's own scale (`own_scale`): "near the top" is a record

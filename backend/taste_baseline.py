@@ -1,5 +1,5 @@
-"""The layered baseline: how Pressd computes taste overlap (spec §3.3-3.4). Jack chose
-it over matrix factorization at the checkpoint (spec §3.7) because its numbers grow
+"""The layered baseline: how Pressd computes taste overlap (.claude/rules/taste-overlap.md). Jack chose
+it over matrix factorization at the checkpoint because its numbers grow
 more confident the more two people share, which the factorization's did not. It reads
 the same taste-matrix cells as the factorization (`worker/taste_factorize.py`, still
 scored beside it nightly), so the two differ only in how they turn cells into an
@@ -29,7 +29,7 @@ The combined r is the evidence-weighted mean of the layers, mapped through the s
 `taste_overlap.to_percent` as the factorization so the two are on one curve.
 
 The feature layer reads `albumfactors` (Claude's theme axes and distinctness) beside
-the audio means. Jack kept it at the checkpoint (spec §3.7, §7): those are
+the audio means. Jack kept it at the checkpoint: those are
 measurements of the records, taken once and shared, and only the user's own ratings
 decide how each one leans on them. No LLM is asked anything about a person or a pair.
 """

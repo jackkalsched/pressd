@@ -1,4 +1,4 @@
-"""The checkpoint test for taste overlap (spec §3.5): matrix factorization against the
+"""The checkpoint test for taste overlap (.claude/rules/taste-overlap.md): matrix factorization against the
 layered baseline, on held-out song scores, written up as a markdown report for Jack.
 
 The test: hold out a fifth of each user's scored tracks, rebuild every cell from what
@@ -21,7 +21,7 @@ Claude's album measurements (`m` columns) at weight 0, 0.5 and 1: Jack's questio
 the checkpoint was whether those columns help, and whether they move the best rank.
 The baseline never reads `m` cells, so its grid runs without them.
 
-Accuracy doesn't gate the feature; believability does (spec §3.5). So the report also
+Accuracy doesn't gate the feature; believability does. So the report also
 carries the full-data distributions against the §2 band, how much of the high end leans
 on user 1 (who holds most of the scores), and example pairs Jack can check by eye. The
 eye-test pairs, read under every configuration, are user ids from `--pairs` (`1:84,1:12`)
@@ -503,7 +503,7 @@ def _report(*, data: Data, cells, n_held, cases, skipped, pooled, own_mean, mf_r
                    else f"{other} is {gap:.4f} behind")
         w(f"- Final album score for the {label}: {verdict}.")
     w("- The baseline's album-feature layer reads `albumfactors`, Claude's theme axes and "
-      "distinctness, beside the audio means; Jack kept it at the first checkpoint (spec §3.7).")
+      "distinctness, beside the audio means; Jack kept it at the first checkpoint.")
     w(f"- Chosen by lowest MAE. γ per configuration from {GAMMAS[0]}–{GAMMAS[-1]}: the value nearest "
       f"1 whose pairs with evidence have 10th pct ≥ {TARGET_P10:.0f}, 90th ≤ {TARGET_P90:.0f} and "
       f"IQR ≥ {TARGET_IQR:.0f}, or the nearest miss. EVIDENCE_K {EVIDENCE_K:g} and the other "

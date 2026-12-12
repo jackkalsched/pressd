@@ -1,7 +1,6 @@
-"""Bins — themed collections of records (docs/superpowers/specs/2026-11-11-bins-design.md).
+"""Bins — themed collections of records (.claude/rules/bins.md).
 
-Pressd's curated bins are written only by worker/import_bin.py; user bins
-(docs/superpowers/specs/2026-11-13-user-bins-design.md) are made and edited
+Pressd's curated bins are written only by worker/import_bin.py; user bins are made and edited
 here by their owners, and their rules live in backend/user_bins.py. Every
 route but a cover's bytes is behind a signed-in caller, and what it says about
 the caller — progress, their copy, their predicted score — is theirs alone.
@@ -207,7 +206,7 @@ def _curated(session: Session) -> list[Bin]:
 
 
 def _community(session: Session, user: PressUser) -> list[Bin]:
-    """Published user bins the caller may see, most popular first (spec §8):
+    """Published user bins the caller may see, most popular first (.claude/rules/bins.md):
     distinct people who opened one in the last POPULAR_DAYS, its owner not
     counted, then newest. The caller's own are left out — they have their own
     section — and so is anything can_view refuses."""
@@ -279,7 +278,7 @@ def create_bin(
     user: PressUser = Depends(current_user),
     session: Session = Depends(get_session),
 ):
-    """A new bin, private until its owner publishes it (spec §3)."""
+    """A new bin, private until its owner publishes it."""
     fields = _bin_fields(body, partial=False)
     held = session.exec(select(func.count()).select_from(Bin).where(Bin.kind == "user", Bin.owner_id == user.id)).one()
     if held >= ub.MAX_BINS_PER_USER:
@@ -375,7 +374,7 @@ def get_bin(
     b = _visible(session, slug, user)
     if b.kind == "user" and b.owner_id != user.id:
         # One row per person, its time refreshed: what orders From the
-        # community (spec §8). Pressd's bins aren't ordered by it, so they
+        # community. Pressd's bins aren't ordered by it, so they
         # aren't written to.
         session.execute(pg_insert(BinView).values(bin_id=b.id, user_id=user.id, viewed_at=_now())
                      .on_conflict_do_update(index_elements=["bin_id", "user_id"],

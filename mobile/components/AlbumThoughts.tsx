@@ -8,7 +8,7 @@
 // Locked, it is still a way in: the room's top three reviews sit above it,
 // clipped on the server and read-only (discussions.thread_preview), and the row
 // opens the thread, whose locked page shows them again over Rate now.
-// PLAN_discussions.md §10, §4.1.
+// .claude/rules/threads-reviews-likes.md
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'

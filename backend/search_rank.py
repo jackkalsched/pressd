@@ -19,7 +19,7 @@ Why the grouping looks the way it does:
 - A record belongs to every credited artist (`credits.album_artists`), so a
   collaborator is findable by name. Artists are distinct on `artist_key`.
 - A song is one row per `track_id`; its title is only a label, so the most
-  common spelling wins (CLAUDE.md §12).
+  common spelling wins (CLAUDE.md).
 
 Matching is on folded text (accents, case and punctuation gone) so "kaytramine"
 finds KAYTRAMINÉ and "ac dc" finds AC/DC. Pure stdlib plus `credits` and

@@ -18,7 +18,7 @@
 // stop answering, so `coverFallbacks` offers the stable coverartarchive.org
 // address, which routes to whichever machine is up.
 //
-// Domain-shaped, so it lives here and both apps call it (CLAUDE.md §12).
+// Domain-shaped, so it lives here and both apps call it (CLAUDE.md).
 
 /** The pixel density covers are sized for. Every current screen that matters
  *  is 2x or better; 3x phones get a slightly soft tile rather than triple the

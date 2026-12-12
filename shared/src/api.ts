@@ -2308,7 +2308,7 @@ export async function unregisterPushToken(token: string): Promise<boolean> {
 }
 
 
-// ── Discussions (PLAN_discussions.md §5) ─────────────────────────────────────
+// ── Discussions (.claude/rules/threads-reviews-likes.md) ─────────────────────────────────────
 
 function transformPost(p: Record<string, unknown>): DiscussionPost {
   const a = p.author as Record<string, unknown> | null

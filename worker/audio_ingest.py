@@ -1,5 +1,5 @@
 """
-Global audio ingest (PLAN_ml_worker_split §2): analyze every unique track
+Global audio ingest (worker/CLAUDE.md): analyze every unique track
 that has no audio features yet, exactly once, shared across all users.
 
 A first-in, first-out queue of recordings (one row per Track, however many
@@ -305,7 +305,7 @@ def _finish_track(track_id: int, title: str, path: str | None, reason: str | Non
 
     Holds a database connection only for the write, never across a download:
     Supabase's session pooler allows 15 clients for the whole project, the
-    live app included (CLAUDE.md §7)."""
+    live app included (worker/CLAUDE.md, connection discipline)."""
     from backend.routers.audio import _analyze_file
 
     if not path:

@@ -18,7 +18,7 @@ Why column weights: one opinion must not count five times. A song score feeds th
 artist, the cluster, the genre and the subgenre; the baseline that ships
 (`taste_baseline.py`) already discounts its whole category layer by the direct
 evidence behind a pair, so the aggregates carry full weight here, the checkpoint's
-winning configuration (spec §3.7). The artist-cluster columns exist once per KMeans
+winning configuration (.claude/rules/taste-overlap.md). The artist-cluster columns exist once per KMeans
 seed, so each seed's share of the cluster weight is 1/number_of_seeds_for_that artist
 (one seed reshuffling its ids barely moves anyone). The final album score is `A`: it
 contains the song scores and the factors, so the spec kept it off unless the

@@ -258,7 +258,7 @@ def write(meta, matched: list[dict]) -> int:
 
     # Make the bin's records catalog records: their songs on Tracks, so the
     # nightly audio ingest fetches them and the nightly prediction run scores
-    # them for every user (CLAUDE.md §5, Bins). The nightly ingest runs the
+    # them for every user (.claude/rules/bins.md). The nightly ingest runs the
     # same step as a backstop; its Claude analysis comes from the nightly
     # prediction run (backfill_factors, bins only).
     from backend.tracklink import link_bin_entries
