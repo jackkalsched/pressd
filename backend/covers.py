@@ -125,7 +125,7 @@ def _image(client: httpx.Client, address: str) -> str | None:
     """Where `address` lands, if a real image is served there.
 
     The 500px thumbnail, stored at the Archive machine it redirects to, as
-    search.py's resolve stores it (CLAUDE.md, covers). A GET for the image
+    search.py's resolve stores it (worker/CLAUDE.md, covers). A GET for the image
     itself, not a HEAD: the Archive can know a cover (a redirect) that its
     machine can't serve (a 500 there, or no answer), and only a real image is
     worth storing — the next pass tries again. A stall on one address mustn't

@@ -7,7 +7,7 @@ matrix is a score, a rating, or a user id: it is audio centroid, genre one-hot
 and subgenre multi-hot, and it is identical for every user.
 
 What *is* per-user is the number read out of a cluster once it exists. See
-`cluster_value` and the tier table in PLAN_global_artist_clusters.md §3.3 — the
+`cluster_value` and the replay tiers in worker/CLAUDE.md — the
 user's own values wherever their library reaches, and a scale-corrected global
 figure where it doesn't.
 

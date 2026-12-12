@@ -1,4 +1,4 @@
-"""Bins: themed collections of records (docs/superpowers/specs/2026-11-11-bins-design.md).
+"""Bins: themed collections of records (.claude/rules/bins.md).
 
 The pure half — what a caller's copies say about a bin, and what a list file
 holds. No database and no network, so tests/test_bins.py can pin it;

@@ -1,5 +1,5 @@
 // Making a bin: a title, an optional description, and who can see it. A new
-// bin is Private (spec §3) until its owner switches it to Public, here or later
+// bin is Private (.claude/rules/bins.md) until its owner switches it to Public, here or later
 // in the bin's edit mode. Opened from the Bins page's New bin button and from an
 // album page's Add to bin… menu, which puts that album straight in.
 import { useState } from 'react'

@@ -1,4 +1,4 @@
-// How alike your taste and someone else's is, on their profile (spec §5.1). The
+// How alike your taste and someone else's is, on their profile (.claude/rules/taste-overlap.md). The
 // mobile twin of frontend/src/components/TasteOverlap.tsx.
 //
 // A small outlined pill under the bio, the same for a friend and a stranger:
@@ -22,7 +22,7 @@ export function OverlapPill({ overlap, me }: {
   return (
     <View
       // The outline's colour is set here, not in the stylesheet: iOS draws a
-      // light-and-dark border colour wrongly (CLAUDE.md, dark mode).
+      // light-and-dark border colour wrongly (mobile/CLAUDE.md, dark mode).
       style={[styles.stat, { borderColor: tc.border }]}
       accessible
       accessibilityLabel={`${overlap.percent}% taste overlap`}

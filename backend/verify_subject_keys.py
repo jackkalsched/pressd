@@ -1,7 +1,7 @@
 """Check that discussion subject keys group records the way they should.
 
-PLAN_discussions.md §14.1 calls this out as the highest-consequence, lowest-
-visibility failure in the feature: a key that fragments looks fine in dev with
+This is the highest-consequence, lowest-visibility failure in discussions
+(.claude/rules/threads-reviews-likes.md): a key that fragments looks fine in dev with
 one user and splits into ghost towns in production. Run it after the backfill
 and after any change to subject_key_album.
 

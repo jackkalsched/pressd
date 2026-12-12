@@ -9,7 +9,7 @@ and changes nothing. Safe to re-run after importing older data.
 
     python -m backend.backfill_review_posts [--dry-run]
 
-See PLAN_discussions.md §3.1 and backend/threads.py.
+See .claude/rules/threads-reviews-likes.md and backend/threads.py.
 """
 
 from __future__ import annotations

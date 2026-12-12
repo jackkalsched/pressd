@@ -1,5 +1,5 @@
 // "Heated discussions" — records people are actively writing about.
-// PLAN_discussions.md §8. Mirror of frontend/src/components/HeatedDiscussions.
+// .claude/rules/threads-reviews-likes.md. Mirror of frontend/src/components/HeatedDiscussions.
 //
 // Ordered by review activity rather than by disagreement: spread is a real
 // signal but a slow-moving one, and a section that never changes stops being

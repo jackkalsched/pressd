@@ -10,7 +10,7 @@
 // The subject *key* is never built here. The server derives it from these parts
 // (`_resolve_key`, backend/routers/discussions.py:62) precisely so the two
 // clients cannot normalise it differently — sending one from a client is what
-// forks a room. See CLAUDE.md §12 on grouping keys.
+// forks a room. See CLAUDE.md on grouping keys.
 import type { SubjectType } from '../types'
 
 /** The React Query key for one subject. */

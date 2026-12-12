@@ -44,8 +44,10 @@ PLAN_*.md
 backend/models/*.pb
 backend/models/*.onnx
 
-# Claude Code
-.claude/
+# Claude Code: local state stays out; the path-scoped rules and project settings are shared
+.claude/*
+!.claude/rules/
+!.claude/settings.json
 
 # OS
 .DS_Store

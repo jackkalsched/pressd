@@ -1,5 +1,5 @@
 """
-Nightly per-user prediction pipeline (PLAN_ml_worker_split §4).
+Nightly per-user prediction pipeline (worker/CLAUDE.md).
 
 Every stage that *measures an album* is shared across the userbase and paid for
 once; every stage that *decides what a person thinks of it* is fitted per user.
@@ -579,7 +579,7 @@ def main():
         # Claude's measurements for the bins' records that have none yet — a
         # new bin's, mostly; nothing on a normal night. Before the theme
         # features are read, so tonight's catalog scores use them. Holds a
-        # connection only for each write (CLAUDE.md §7).
+        # connection only for each write (worker/CLAUDE.md, connection discipline).
         if not args.skip_llm and not args.user:
             try:
                 from worker.backfill_factors import backfill

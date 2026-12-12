@@ -1,6 +1,6 @@
 name: Nightly predictions
 
-# Per-user prediction pipeline (PLAN_ml_worker_split §4, phase B).
+# Per-user prediction pipeline (worker/CLAUDE.md, phase B).
 #
 # Audio ingest (phase A) cannot run here: yt-dlp is bot-blocked from datacenter
 # IPs. It runs on the Mac under launchd at 00:30 *local* time (ops/launchd/install.sh):

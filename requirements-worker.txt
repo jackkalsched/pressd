@@ -1,4 +1,4 @@
-# Nightly ML worker (worker/nightly_predict.py) — see PLAN_ml_worker_split.md.
+# Nightly ML worker (worker/nightly_predict.py) — see worker/CLAUDE.md.
 # The web service's requirements.txt deliberately excludes all of this;
 # audio ingest additionally needs essentia + yt-dlp (local Mac only for now).
 pandas==2.3.3
@@ -10,7 +10,7 @@ sqlalchemy==2.0.36
 sqlmodel==0.0.38
 psycopg2-binary==2.9.12
 python-dotenv==1.2.1
-anthropic==0.44.0  # 1.x rejects `temperature`, which the tagger and theme analysis pass (CLAUDE.md §7)
+anthropic==0.44.0  # 1.x rejects `temperature`, which the tagger and theme analysis pass (CLAUDE.md)
 pylast>=5.2
 requests==2.32.5
 # backend/new_releases.py (worker/refresh_new_releases.py) — same pin as requirements.txt

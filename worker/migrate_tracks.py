@@ -1,5 +1,5 @@
 """
-One-time backfill for the shared global track store (PLAN_ml_worker_split §2).
+One-time backfill for the shared global track store (worker/CLAUDE.md).
 
 1. Creates the new tables (track, trackaudio, albumcorpus, workerrun) and
    song.track_id via init_db().

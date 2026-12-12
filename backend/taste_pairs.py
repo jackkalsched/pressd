@@ -20,7 +20,7 @@ OFF_FIFTY = 0.5             # a percent this far from 50 shows as something othe
 
 
 def worth_storing(percent: float) -> bool:
-    """Whether a pair's row is kept. A missing row reads as 50 (spec §8)."""
+    """Whether a pair's row is kept. A missing row reads as 50 (.claude/rules/taste-overlap.md)."""
     return abs(percent - 50.0) >= OFF_FIFTY
 
 

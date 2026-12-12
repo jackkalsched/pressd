@@ -69,7 +69,7 @@ export default function ForYou() {
 
   const { data: bins = [] } = useQuery({
     // At least one of Pressd's, the rest public community bins at random,
-    // re-drawn by the server on each load (spec §7).
+    // re-drawn by the server on each load (.claude/rules/bins.md).
     queryKey: ['bins', 'for_you', userId],
     queryFn: () => fetchBins('for_you'),
     enabled: userId > 0,

@@ -1,7 +1,7 @@
-"""The nightly taste-overlap stage: every pair's percentage and reason, stored (spec §3.6).
+"""The nightly taste-overlap stage: every pair's percentage and reason, stored (.claude/rules/taste-overlap.md).
 
 The layered baseline (`backend/taste_baseline.py`) is what ships, Jack's choice at the
-checkpoint (spec §3.7), so nothing here is fitted: the run builds every user's cells and
+checkpoint, so nothing here is fitted: the run builds every user's cells and
 every album's feature vector, compares every pair, maps each through `to_percent`,
 smooths it against last night's value, and attaches the reason line.
 
@@ -19,7 +19,7 @@ What is stored, and why:
   raters. Every user with cells has a row — `[]` and 0 records when they have no
   vector — because its `updated_at` is how the live path tells whether someone rated
   since (`backend/taste_live.py`).
-- `tasteoverlap`: pairs whose percent reads as anything but 50% (spec §8). A missing row
+- `tasteoverlap`: pairs whose percent reads as anything but 50%. A missing row
   is 50, with or without evidence: no-evidence pairs look exactly like any other 50%.
 
 Smoothing (`taste_overlap.smooth`): a percent that moved only because the userbase did
@@ -35,7 +35,7 @@ Connections: one read transaction, closed before computing; one write transactio
 bulk. The caller's connection is reused, so the stage never holds a second pooler slot
 (the session pooler allows 15 clients for the whole project). All pairs was 3,081
 on 2026-11-03 (79 users with a record) and grows with users²; candidate pairs (shared records or artists, friends) are
-needed before a few thousand users (spec §3.7).
+needed before a few thousand users.
 
     python -m worker.taste_nightly [--dry-run]
 """

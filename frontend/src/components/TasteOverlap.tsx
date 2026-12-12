@@ -1,4 +1,4 @@
-// How alike your taste and someone else's is, on their profile (spec §5.1). The
+// How alike your taste and someone else's is, on their profile (.claude/rules/taste-overlap.md). The
 // web twin of mobile/components/TasteOverlap.tsx.
 //
 // A small outlined pill under their name, the same for a friend and a stranger:

@@ -19,7 +19,7 @@ SHA-256 is reversed by hashing every one of them; with a secret key a leaked
 column is useless without the key. Matching contacts later means hashing each
 candidate under the same key on the server, so the key must be identical
 everywhere this database is written from — Render and any local backend
-(whose .env points at production, CLAUDE.md §3). The last four digits are kept
+(whose .env points at production, CLAUDE.md). The last four digits are kept
 beside the hash so Settings can show which number is on file.
 """
 from __future__ import annotations

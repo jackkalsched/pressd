@@ -1,5 +1,5 @@
 // "People who rated this too" — the sheet that follows a first album rating
-// (spec §5.2). The mobile twin of frontend/src/components/PeopleSheet.tsx: a
+// (.claude/rules/taste-overlap.md). The mobile twin of frontend/src/components/PeopleSheet.tsx: a
 // bottom sheet over whatever screen you're on, which after the share card is
 // the album page.
 //

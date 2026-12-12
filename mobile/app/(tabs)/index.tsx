@@ -914,7 +914,7 @@ const styles = StyleSheet.create({
 
   suggestWhy: { fontFamily: fonts.body, fontSize: 12, color: colors.inkMuted, fontStyle: 'italic', marginTop: 6 },
   predict: { alignItems: 'center', minWidth: 68 },
-  // Scores are Playfair, as everywhere else in the app (CLAUDE.md §12).
+  // Score figures come from fonts.display, as everywhere else in the app (mobile/CLAUDE.md, type).
   predictScore: { fontFamily: fonts.display, fontSize: 30 },
   predictLabel: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 0.8, color: colors.inkMuted, marginTop: 2 },
   suggestCta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: spacing.md },

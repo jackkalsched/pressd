@@ -1,6 +1,6 @@
-"""Taste overlap's nightly health check, and the flag for a re-checkpoint (spec §6.1).
+"""Taste overlap's nightly health check, and the flag for a re-checkpoint (.claude/rules/taste-overlap.md).
 
-The layered baseline ships (spec §3.7), but the factorization was starved when Jack
+The layered baseline ships, but the factorization was starved when Jack
 chose, most columns having one to three raters, and is expected to overtake it as
 records gather raters. So every night both are scored on the checkpoint's own hold-out
 (`taste_evaluate`'s HOLDOUT_FRAC and HOLDOUT_SEED, so the numbers read against the

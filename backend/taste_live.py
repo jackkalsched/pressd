@@ -1,5 +1,5 @@
 """The live path: a fresh rater's overlap with a few people, computed in the request
-(spec §3.6, §8). The nightly run (`worker/taste_nightly.py`) computes every pair; this
+(.claude/rules/taste-overlap.md). The nightly run (`worker/taste_nightly.py`) computes every pair; this
 recomputes only the caller, and only against the people the request is about — a
 record's other raters for the people sheet, one person for a profile — so the web
 service never compares anyone against the whole userbase.

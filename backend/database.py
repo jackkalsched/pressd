@@ -211,7 +211,7 @@ def init_db():
             # ── Device push tokens. create_all builds the table on fresh DBs;
             #    the index is what an existing one needs.
             "CREATE INDEX IF NOT EXISTS ix_pushtoken_user ON pushtoken (user_id)",
-            # ── Discussions (PLAN_discussions.md §2.3, §3). Which record a copy
+            # ── Discussions (.claude/rules/threads-reviews-likes.md). Which record a copy
             #    is, across every user's spelling of it. Backfilled once by
             #    backend/backfill_subject_keys.py — a migration string cannot do
             #    it, since the value comes from Python normalisation.

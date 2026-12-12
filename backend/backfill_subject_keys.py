@@ -7,7 +7,7 @@ so a second run reports zero.
 
     python -m backend.backfill_subject_keys [--dry-run]
 
-See PLAN_discussions.md §2.3. `backend/verify_subject_keys.py` is the check that
+See .claude/rules/threads-reviews-likes.md. `backend/verify_subject_keys.py` is the check that
 this produced one key per record, and should be run after.
 """
 

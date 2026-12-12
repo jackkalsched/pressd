@@ -1,5 +1,5 @@
 // "People who rated this too" — the dialog that follows a first album rating
-// (spec §5.2). Mobile draws it as a bottom sheet over the album page; web, as a
+// (.claude/rules/taste-overlap.md). Mobile draws it as a bottom sheet over the album page; web, as a
 // dialog over whatever page you're on, which after the share card is the album.
 //
 // The server decides that a sheet is owed and whom it names; this decides only

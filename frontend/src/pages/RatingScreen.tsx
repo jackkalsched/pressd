@@ -7,7 +7,7 @@
 // This replaced a page that laid the whole tracklist out as a form. That form
 // honoured the unlock rule by greying rows, but it still put the album's end in
 // view from the first track — and the one-at-a-time constraint is the product
-// (CLAUDE.md §1). The desktop adaptation is the rail: what mobile keeps behind a
+// (CLAUDE.md). The desktop adaptation is the rail: what mobile keeps behind a
 // list button and below the fold (running average, the tracklist, where you
 // stand) sits beside the stage, because a desktop window has the room.
 //
