@@ -544,10 +544,11 @@ def recommend_suggestion(
     }
 
 
-# The rating reveal (iPhone, December 2026): what a first pass lands on, shown
-# while the score settles instead of a wait. Friends to pass it on to, at most
-# this many; the cover wall behind it, at most this many covers.
-REVEAL_SUGGEST = 3
+# The rating reveal (iPhone): what a first pass lands on, shown while the score
+# settles instead of a wait. Friends to suggest, at most this many: the reveal
+# shows three and brings the next one up each time one is sent. The cover wall
+# behind it, at most this many covers.
+REVEAL_SUGGEST = 12
 REVEAL_WALL = 30
 
 
@@ -563,15 +564,16 @@ def rating_reveal(
       left out as the library leaves them out (null for a single, or unscored).
     - `friends_rated`: accepted friends with a rated copy of the record in any
       edition (`subject_key`), blocked people left out either way.
-    - `suggest`: up to REVEAL_SUGGEST friends to pass it on to, by Pass it on's
-      rule scoped to this record: at least MIN_RATED_ALBUMS rated, predicted
-      above PASS_ON_MIN_PREDICTED, no copy in any edition. The prediction picks
-      them and is never sent, as /recommend-suggestion holds.
+    - `suggest`: up to REVEAL_SUGGEST friends to recommend it to, by Pass it
+      on's rule scoped to this record (at least MIN_RATED_ALBUMS rated,
+      predicted above PASS_ON_MIN_PREDICTED, no copy in any edition), the
+      likeliest to love it first (Jack's decision). The order is all that
+      leaves: the predicted scores are never sent, as /recommend-suggestion
+      holds.
     - `wall`: the caller's rated covers, newest first, for the backdrop.
 
     Owner only: a reveal is the rater's own moment.
     """
-    import random
     from ..blocks import blocked_ids
 
     album = session.get(Album, album_id)
@@ -630,11 +632,9 @@ def rating_reveal(
                 AlbumPrediction.user_id.in_(eligible),
                 AlbumPrediction.album_key == album_key(album.artist or "", album.album_name or ""),
                 AlbumPrediction.predicted_score > PASS_ON_MIN_PREDICTED,
-            )
+            ).order_by(AlbumPrediction.predicted_score.desc(), AlbumPrediction.user_id)
+            .limit(REVEAL_SUGGEST)
         ).all())
-        # Random among those who qualify, so the same friend doesn't lead every time.
-        random.shuffle(picked)
-        picked = picked[:REVEAL_SUGGEST]
     people = {u.id: u for u in session.exec(select(PressUser).where(PressUser.id.in_(picked))).all()} if picked else {}
     return {
         "rank": rank,

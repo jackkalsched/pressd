@@ -274,7 +274,7 @@ def recompute_user_scores(session, user, prior: dict | None = None) -> int:
     global stat block is fetched once rather than per user.
 
     A score needs only an album's four factors and the mean of its song
-    scores, so one aggregate query reads exactly that, and one batched UPDATE
+    scores, so one aggregate query reads exactly that, and one UPDATE (write_scores)
     writes back only the scores that moved. It used to load every rated album
     as a full row and every one of their songs (6,332 rows for a 472-album
     library) on each finished rating, which made saving the factors the slow
@@ -318,9 +318,42 @@ def recompute_user_scores(session, user, prior: dict | None = None) -> int:
         if old is None or abs(old - score) > 1e-9:
             changed.append({"id": aid, "score": score})
 
-    if changed:
-        session.execute(text("UPDATE album SET score = :score WHERE id = :id"), changed)
+    write_scores(session, changed)
     return count
+
+
+# Rows per UPDATE statement: two bound values each, well under Postgres's
+# 65,535-parameter limit, and one statement covers any library seen so far.
+_SCORE_WRITE_CHUNK = 2000
+
+
+def write_scores(session, changed: list[dict]) -> None:
+    """Write {id, score} rows back in one UPDATE per _SCORE_WRITE_CHUNK rows.
+
+    A list of parameter sets handed to one statement is a loop on psycopg2: one
+    round trip to the database per album. The global prior moves a little with
+    every rating anyone makes, so nearly every score in a library drifts past
+    recompute_user_scores' threshold on every save, autosaves included, and a
+    500-album library paid about 500 round trips per save — most of a rating's
+    1.3–1.8s wait (measured December 2026). A VALUES list joined on id makes it
+    one."""
+    from sqlalchemy import text
+
+    for start in range(0, len(changed), _SCORE_WRITE_CHUNK):
+        chunk = changed[start:start + _SCORE_WRITE_CHUNK]
+        params: dict = {}
+        rows = []
+        for i, row in enumerate(chunk):
+            params[f"i{i}"] = row["id"]
+            params[f"s{i}"] = row["score"]
+            rows.append(f"(CAST(:i{i} AS integer), CAST(:s{i} AS double precision))")
+        session.execute(
+            text(
+                "UPDATE album SET score = v.score FROM (VALUES " + ", ".join(rows) + ")"
+                " AS v(id, score) WHERE album.id = v.id"
+            ),
+            params,
+        )
 
 
 def recompute_all_scores(session) -> None:

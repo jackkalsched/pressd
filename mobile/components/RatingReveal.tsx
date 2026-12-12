@@ -9,13 +9,14 @@
 // arrives: `undefined` is still loading, `null` is nothing to say (failed, or
 // nobody to suggest), and a beat with nothing to say is left out rather than
 // shown empty. A beat still loading holds the sequence until it answers.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Modal,
   Pressable,
   ScrollView,
@@ -25,7 +26,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native'
-import { Check, Triangle, UserPlus } from 'lucide-react-native'
+import { Star, Triangle, UserPlus } from 'lucide-react-native'
 import { overlapScore, type SheetPerson } from '@pressd/shared/types'
 import Avatar from './Avatar'
 import CoverImage from './CoverImage'
@@ -40,7 +41,8 @@ export interface RevealFacts {
   rank?: { rank: number; total: number } | null
   /** Accepted friends with a rated copy. */
   friends?: number | null
-  /** Friends to pass it on to. Empty or null: no beat. */
+  /** Friends to recommend it to, likeliest to love it first: three show, and
+   *  the next comes up as each is sent. Empty or null: no beat. */
   suggest?: SuggestedFriend[] | null
   /** The people sheet this rating owed (GET /overlap/sheet), when it is this
    *  record's. Null, or nobody in it: no beat. */
@@ -58,6 +60,13 @@ export interface PeopleActions {
 export interface SuggestedFriend { id: number; name: string; avatarUrl?: string }
 
 type SendFn = (friendId: number, note?: string) => Promise<void>
+/** A sent recommendation's star leaves from here (window coordinates). */
+type FlyFn = (from: Rect) => void
+
+// The recommendation orange: the star on a recommended cover, RecommendSheet's.
+const REC = '#f97316'
+// Suggested friends on screen at once.
+const SUGGEST_SHOWN = 3
 
 // Long enough to read as a count, short enough that nobody waits on it.
 const COUNT_MS = 1400
@@ -74,8 +83,9 @@ interface Beat {
   ready: boolean
   figure: string
   line: string
-  /** The pass-it-on beat: friends rather than a figure. */
+  /** The suggestions beat: friends rather than a figure, under `label`. */
   friends?: SuggestedFriend[]
+  label?: string
   /** The people beat: others who rated it. */
   people?: { raters: number; people: SheetPerson[] }
 }
@@ -91,30 +101,37 @@ function buildBeats(facts: RevealFacts): Beat[] {
       line: r ? `of ${r.total} in your library` : '',
     })
   }
-  if (facts.friends !== null) {
-    const f = facts.friends
+  const f = facts.friends
+  if (f !== null) {
     beats.push({
       key: 'friends',
       ready: f !== undefined,
-      figure: f == null ? '' : String(f),
-      line: f == null ? '' : f === 0 ? 'None of your friends have rated it yet' : f === 1 ? 'friend has rated it' : 'friends have rated it',
+      figure: f ? String(f) : '',
+      line: f == null ? '' : f === 0
+        ? 'No one you know has rated it yet. Recommend it to a friend!'
+        : f === 1 ? 'friend has rated it' : 'friends have rated it',
     })
   }
+  // With no friend in on it yet, the friends to send it to follow that line
+  // straight away, as Pass it on; otherwise they come last, as a hunch.
+  const suggest = facts.suggest !== null && !(facts.suggest && facts.suggest.length === 0)
+    ? { key: 'suggest', ready: facts.suggest !== undefined, figure: '', line: '', friends: facts.suggest ?? [] }
+    : null
+  if (suggest && f === 0) beats.push({ ...suggest, label: 'PASS IT ON' })
   if (facts.people !== null && !(facts.people && facts.people.people.length === 0)) {
     beats.push({ key: 'people', ready: facts.people !== undefined, figure: '', line: '', people: facts.people ?? undefined })
   }
-  if (facts.suggest !== null && !(facts.suggest && facts.suggest.length === 0)) {
-    beats.push({ key: 'suggest', ready: facts.suggest !== undefined, figure: '', line: '', friends: facts.suggest ?? [] })
-  }
+  if (suggest && f !== 0) beats.push({ ...suggest, label: 'WE THINK THESE FRIENDS WOULD LIKE IT…' })
   return beats
 }
 
 function BeatRow({
-  beat, still, onSend, people,
+  beat, still, onSend, onFly, people,
 }: {
   beat: Beat
   still: boolean
   onSend: SendFn
+  onFly: FlyFn
   people: PeopleActions
 }) {
   const [t] = useState(() => new Animated.Value(still ? 1 : 0))
@@ -135,13 +152,10 @@ function BeatRow({
           {beat.people.people.map((p) => <PersonRow key={p.user.id} person={p} actions={people} />)}
         </View>
       ) : beat.friends ? (
-        <View style={styles.suggest}>
-          <Text style={styles.suggestLabel}>PASS IT ON</Text>
-          {beat.friends.map((f) => <FriendRow key={f.id} friend={f} onSend={onSend} />)}
-        </View>
+        <SuggestList label={beat.label ?? ''} friends={beat.friends} onSend={onSend} onFly={onFly} />
       ) : (
         <View style={styles.beat}>
-          <Text style={styles.beatFigure}>{beat.figure}</Text>
+          {beat.figure ? <Text style={styles.beatFigure}>{beat.figure}</Text> : null}
           <Text style={styles.beatLine}>{beat.line}</Text>
         </View>
       )}
@@ -250,59 +264,143 @@ function PersonRow({ person, actions }: { person: SheetPerson; actions: PeopleAc
   )
 }
 
-// Send opens a note field under the friend, as RecommendSheet's does; Send
-// again sends, the note optional.
-function FriendRow({ friend, onSend }: { friend: SuggestedFriend; onSend: SendFn }) {
+// Three suggested friends at a time, best first. Sending to one lets its
+// star fly off and brings the next in the queue up into its place.
+function SuggestList({ label, friends, onSend, onFly }: {
+  label: string
+  friends: SuggestedFriend[]
+  onSend: SendFn
+  onFly: FlyFn
+}) {
+  const [sent, setSent] = useState<number[]>([])
+  const left = friends.filter((f) => !sent.includes(f.id))
+  if (left.length === 0) return null
+  const gone = (id: number) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+    setSent((s) => [...s, id])
+  }
+  return (
+    <View style={styles.suggest}>
+      <Text style={styles.suggestLabel}>{label}</Text>
+      {left.slice(0, SUGGEST_SHOWN).map((f) => (
+        <FriendRow key={f.id} friend={f} onSend={onSend} onFly={onFly} onGone={() => gone(f.id)} />
+      ))}
+    </View>
+  )
+}
+
+// The orange star opens a note to the friend under their row; Send sends it
+// (the note optional), and the star flies off as the row makes way.
+function FriendRow({ friend, onSend, onFly, onGone }: {
+  friend: SuggestedFriend
+  onSend: SendFn
+  onFly: FlyFn
+  onGone: () => void
+}) {
   const tc = useColors()
-  const [state, setState] = useState<'idle' | 'composing' | 'sending' | 'sent' | 'failed'>('idle')
+  const [state, setState] = useState<'idle' | 'composing' | 'sending' | 'failed'>('idle')
   const [note, setNote] = useState('')
-  const press = () => {
-    if (state === 'idle') return setState('composing')
-    if (state === 'sending' || state === 'sent') return
+  const starRef = useRef<View>(null)
+  const open = () => {
+    if (state !== 'idle') return
+    haptics.selection()
+    setState('composing')
+  }
+  const send = () => {
+    if (state === 'sending') return
     setState('sending')
     Keyboard.dismiss()
     onSend(friend.id, note.trim() || undefined)
-      .then(() => { setState('sent'); haptics.light() })
+      .then(() => {
+        haptics.success()
+        // Where the star is, before its row makes way.
+        const view = starRef.current
+        if (!view) return onGone()
+        view.measureInWindow((x, y, width, height) => {
+          if (width > 0) onFly({ x, y, width, height })
+          onGone()
+        })
+      })
       .catch(() => setState('failed'))
   }
-  const open = state === 'composing' || state === 'failed' || (state === 'sending' && note.length > 0)
+  const composing = state !== 'idle'
   return (
-    <View>
+    // Composing, the row and its note become one card, so the note reads as theirs.
+    <View style={[styles.friendBlock, composing && [styles.friendBlockOn, { borderColor: tc.border }]]}>
       <View style={styles.friendRow}>
         <Avatar name={friend.name} avatarUrl={friend.avatarUrl} size={36} />
         <Text style={styles.friendName} numberOfLines={1}>{friend.name}</Text>
         <Pressable
-          onPress={press}
-          style={[styles.send, state === 'sent' ? [styles.sendDone, { borderColor: tc.green }] : null]}
+          ref={starRef}
+          collapsable={false}
+          onPress={open}
+          style={[styles.star, { borderColor: REC }, composing && styles.starOn]}
+          hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel={state === 'sent' ? `Sent to ${friend.name}` : `Send to ${friend.name}`}
+          accessibilityLabel={`Recommend it to ${friend.name}`}
         >
-          {state === 'sending' ? (
-            <VinylSpinner size="small" color={tc.onGreen} />
-          ) : state === 'sent' ? (
-            <View style={styles.sentInner}>
-              <Check size={14} color={tc.green} strokeWidth={3} />
-              <Text style={styles.sentText}>Sent</Text>
-            </View>
-          ) : (
-            <Text style={styles.sendText}>{state === 'failed' ? 'Try again' : 'Send'}</Text>
-          )}
+          <Star size={17} color={composing ? '#ffffff' : REC} fill={composing ? '#ffffff' : REC} />
         </Pressable>
       </View>
-      {open && (
-        <TextInput
-          style={[styles.note, { borderColor: tc.border }]}
-          value={note}
-          onChangeText={setNote}
-          placeholder={`Tell ${friend.name} why they'd like it (optional)`}
-          placeholderTextColor={tc.inkTertiary}
-          maxLength={RECOMMENDATION_NOTE_MAX}
-          multiline
-          autoFocus
-          editable={state !== 'sending'}
-        />
+      {composing && (
+        <View style={[styles.compose, { borderTopColor: tc.border }]}>
+          <TextInput
+            style={styles.note}
+            value={note}
+            onChangeText={setNote}
+            placeholder="Add a note (optional)"
+            placeholderTextColor={tc.inkTertiary}
+            maxLength={RECOMMENDATION_NOTE_MAX}
+            multiline
+            autoFocus
+            editable={state !== 'sending'}
+          />
+          <Pressable onPress={send} style={styles.recSend} accessibilityRole="button" accessibilityLabel={`Send to ${friend.name}`}>
+            {state === 'sending' ? (
+              <VinylSpinner size="small" color="#ffffff" />
+            ) : (
+              <Text style={styles.recSendText}>{state === 'failed' ? 'Try again' : 'Send'}</Text>
+            )}
+          </Pressable>
+        </View>
       )}
     </View>
+  )
+}
+
+// A sent recommendation's star, leaving the screen up and to the right from
+// where its button was. Drawn over everything, so the beats' scroll can't clip it.
+function FlyingStar({ from, onDone }: { from: Rect; onDone: () => void }) {
+  const { width } = useWindowDimensions()
+  const [t] = useState(() => new Animated.Value(0))
+  // Once, on mount: the parent re-renders mid-flight with a new onDone.
+  const done = useRef(onDone)
+  useEffect(() => { done.current = onDone }, [onDone])
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 700, easing: Easing.in(Easing.cubic), useNativeDriver: true })
+      .start(() => done.current())
+  }, [t])
+  const dx = width - from.x + 40
+  const dy = -(from.y + 80)
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.flying,
+        {
+          left: from.x, top: from.y, width: from.width, height: from.height,
+          opacity: t.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }),
+          transform: [
+            { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
+            { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
+            { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '200deg'] }) },
+            { scale: t.interpolate({ inputRange: [0, 0.25, 1], outputRange: [1, 1.5, 0.9] }) },
+          ],
+        },
+      ]}
+    >
+      <Star size={22} color={REC} fill={REC} />
+    </Animated.View>
   )
 }
 
@@ -335,6 +433,16 @@ export default function RatingReveal({
   wall?: (string | null)[]
 }) {
   const coverRef = useRef<View>(null)
+  const { height: screenH } = useWindowDimensions()
+  // Stars of sent recommendations, in flight.
+  const [stars, setStars] = useState<{ id: number; from: Rect }[]>([])
+  const starSeq = useRef(0)
+  const fly = useCallback((from: Rect) => {
+    starSeq.current += 1
+    const id = starSeq.current
+    setStars((s) => [...s, { id, from }])
+  }, [])
+  const landStar = useCallback((id: number) => setStars((s) => s.filter((x) => x.id !== id)), [])
   const continueNow = () => {
     const view = coverRef.current
     if (!view) return onContinue(null)
@@ -425,7 +533,7 @@ export default function RatingReveal({
       <CoverWall covers={wall} />
       <KeyboardAvoidingView behavior="position" style={styles.lift} contentContainerStyle={styles.lift}>
       <Pressable
-        style={styles.root}
+        style={[styles.root, { paddingTop: Math.round(screenH * 0.14) }]}
         onPress={() => { if (done) Keyboard.dismiss(); else setSkipped(true) }}
         accessibilityLabel={done ? undefined : 'Show all'}
       >
@@ -452,7 +560,7 @@ export default function RatingReveal({
 
         {/* The head and score stay put; the beats scroll when they outgrow the screen. */}
         <ScrollView ref={scrollRef} style={styles.beatsScroll} contentContainerStyle={styles.beats} keyboardShouldPersistTaps="handled">
-          {beats.slice(0, visible).map((b) => <BeatRow key={b.key} beat={b} still={still} onSend={onSend} people={people} />)}
+          {beats.slice(0, visible).map((b) => <BeatRow key={b.key} beat={b} still={still} onSend={onSend} onFly={fly} people={people} />)}
         </ScrollView>
 
         <View style={styles.foot}>
@@ -468,6 +576,7 @@ export default function RatingReveal({
         </View>
       </Pressable>
       </KeyboardAvoidingView>
+      {stars.map((s) => <FlyingStar key={s.id} from={s.from} onDone={() => landStar(s.id)} />)}
       </View>
     </Modal>
   )
@@ -476,23 +585,21 @@ export default function RatingReveal({
 const styles = StyleSheet.create({
   lift: { flex: 1 },
   note: {
-    marginTop: spacing.sm,
-    marginLeft: 36 + spacing.md,
-    minHeight: 60,
+    flex: 1,
+    minHeight: 34,
+    maxHeight: 110,
     fontFamily: fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 15,
+    lineHeight: 21,
     color: colors.ink,
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingTop: 6,
+    paddingBottom: 6,
+    paddingHorizontal: 0,
   },
   root: {
     flex: 1,
     paddingHorizontal: spacing.xl,
-    paddingTop: 64,
+    // paddingTop is set from the screen's height, so the cover sits well clear of the top.
     paddingBottom: 40,
   },
   backdrop: { flex: 1, backgroundColor: colors.bg },
@@ -575,6 +682,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  star: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starOn: { backgroundColor: REC },
+  friendBlock: { borderWidth: 1, borderColor: 'transparent', borderRadius: radii.lg, marginHorizontal: -spacing.md, padding: spacing.md, paddingVertical: spacing.xs },
+  friendBlockOn: { backgroundColor: colors.raised, paddingVertical: spacing.md },
+  compose: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.md,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  recSend: {
+    minWidth: 76,
+    height: 34,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: REC,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recSendText: { fontFamily: fonts.bodyBold, fontSize: 14, color: '#ffffff' },
+  flying: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   sendDone: { backgroundColor: 'transparent', borderWidth: 1.5 },
   sendText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.onGreen },
   sentInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },

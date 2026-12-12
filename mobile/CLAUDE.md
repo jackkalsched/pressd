@@ -86,10 +86,15 @@ A first pass of anything but a single ends here instead of the recalibrating wai
 keep the wait and the share card; Jack keeps the share card out of this flow). It opens as the rating
 is submitted, over a near-opaque wall of your rated covers (`pageAlpha(0.88)` veil, Library's
 three-across grid). The score counts up (`COUNT_MS` 1400) and lands with a buzz, then one beat at a
-time (`BEAT_MS` 750): rank in your library, friends who rated it, the people sheet's people when the
-sheet owed is for this record (overlap, best and worst song, Add; logs `shown`, so the sheet never
-opens after), and **Pass it on** friends, each with Send and an optional note
-(`RECOMMENDATION_NOTE_MAX`) through the real recommend. Facts come from `GET /discover/reveal/{id}`
+time (`BEAT_MS` 750): rank in your library, friends who rated it ("No one you know has rated it
+yet. Recommend it to a friend!" at none, followed straight away by the suggestions as **Pass it
+on**), the people sheet's people when the sheet owed is for this record (overlap, best and worst
+song, Add; logs `shown`, so the sheet never opens after), then otherwise the suggestions as **We
+think these friends would like it…**. Suggestions are the endpoint's queue, highest predicted first;
+three show (`SUGGEST_SHOWN`). Each has the recommendation-orange star (`REC`, RecommendSheet's): it
+opens a note box (`RECOMMENDATION_NOTE_MAX`, optional) with Send, through the real recommend; on
+success the star flies off the screen (`FlyingStar`, drawn over everything) and the next friend in
+the queue takes the row. The content starts 14% down the screen. Facts come from `GET /discover/reveal/{id}`
 (`fetchRatingReveal`) and `fetchPeopleSheet`; `undefined` is loading, `null` drops the beat. A tie for
 favourite song asks first (`TopSongTiebreak`). Tap skips to the end; Reduce Motion shows it still.
 **Continue** starts a cover flight keyed `thread:<albumId>`, replaces the screen with the album page

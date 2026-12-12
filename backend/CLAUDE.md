@@ -256,7 +256,8 @@ hidden, not deleted.
 **Submit a rating.** `GET /albums/{id}` (carryover) → `shared/src/rating.ts seedDrafts` →
 `POST /songs/batch-rate` (writes scores, **no recompute**) → `PATCH /albums/{id}` (`update_album`:
 status + factors; `recompute_user_scores` for the rater's library only, one aggregate query and one
-batched `UPDATE` of the scores that moved; `invalidate_cache()`; `_queue_song_repredictions`, which
+`UPDATE … FROM (VALUES …)` of the scores that moved (`write_scores`: a list of parameter sets is a
+round trip per album on psycopg2, and the moving prior drifts nearly every score on every save); `invalidate_cache()`; `_queue_song_repredictions`, which
 fails on Render, Q11) → returns album + songs (the share card renders from it). Nightly,
 `rescore_library_scores` makes every user's scores exact against the day's prior; other users' stored
 scores lag by the day's drift in the shared prior meanwhile (negligible at two decimals). Charts
@@ -285,8 +286,9 @@ and `public_user` only. Client side: `.claude/rules/design-cross-platform.md`.
 
 **Rating reveal** (`discover.rating_reveal`, `GET /discover/reveal/{album_id}`, owner only): the
 copy's rank among the caller's rated albums (singles out), accepted friends with a rated copy by
-`subject_key` (blocks out), up to `REVEAL_SUGGEST` (3) friends by Pass it on's rule for this one
-record (random order, predicted score never sent), and up to `REVEAL_WALL` (30) of the caller's covers.
+`subject_key` (blocks out), up to `REVEAL_SUGGEST` (12) friends by Pass it on's rule for this one
+record, highest predicted first (the scores themselves are never sent; the reveal shows three and
+refills as each is sent), and up to `REVEAL_WALL` (30) of the caller's covers.
 Client side: `mobile/CLAUDE.md`.
 
 **Recommend** (`albums.recommend_album`): refuses without a tracklist; fills in whatever the
