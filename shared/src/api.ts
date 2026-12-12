@@ -130,6 +130,8 @@ function transformAlbum(a: Record<string, unknown>): Album {
         })()
       : null,
     songs,
+    songsRated: (a.songs_rated as number | undefined) ?? songs.filter((s) => s.score != null).length,
+    songsTotal: (a.songs_total as number | undefined) ?? songs.length,
   }
 }
 

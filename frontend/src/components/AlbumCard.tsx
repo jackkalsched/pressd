@@ -69,7 +69,7 @@ export default function AlbumCard({ album, showActions = true }: Props) {
   }
 
   const artists = [album.artist, ...album.extraArtists].join(', ')
-  const ratedSongs = album.songs.filter(s => s.score !== null).length
+  const { songsRated: ratedSongs, songsTotal } = album
 
   // "No skips" — a rated album where every rated track cleared the skip line
   const ratedScores = album.songs.filter(s => s.score !== null).map(s => s.score as number)
@@ -197,12 +197,12 @@ export default function AlbumCard({ album, showActions = true }: Props) {
               <div className="bg-black/35 backdrop-blur-sm rounded-xl px-2.5 py-2">
                 <div className="flex justify-between items-center mb-1.5">
                   <span className="text-white/65 text-[10px] font-medium tracking-wide uppercase">In progress</span>
-                  <span className="text-white/65 text-[10px] tabular-nums">{ratedSongs}/{album.songs.length}</span>
+                  <span className="text-white/65 text-[10px] tabular-nums">{ratedSongs}/{songsTotal}</span>
                 </div>
                 <div className="h-[3px] bg-(--c-fff)/15 rounded-full">
                   <div
                     className="h-[3px] bg-(--c-6ee7b7) rounded-full transition-all duration-500"
-                    style={{ width: `${album.songs.length > 0 ? (ratedSongs / album.songs.length) * 100 : 0}%` }}
+                    style={{ width: `${songsTotal > 0 ? (ratedSongs / songsTotal) * 100 : 0}%` }}
                   />
                 </div>
               </div>

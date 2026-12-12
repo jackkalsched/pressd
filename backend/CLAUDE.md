@@ -312,7 +312,9 @@ recipient's shell copy is missing but leaves anything they've engaged with alone
   (`public_user`) and `viewer_copy` (`{id, status, score}`: the caller's copy in any edition, by
   `subject_key`, or null), which both clients use to decide what someone else's copy offers.
   ⚠️ **`GET /albums/` returns albums without songs**; only `GET /albums/{id}` carries them, so
-  anything needing per-song state for a listed album must fetch it. `_first_rating` / `_owes_sheet`
+  anything needing per-song state for a listed album must fetch it. Each listed album does carry
+  `songs_rated` / `songs_total` (`_song_progress`: one grouped count, plus carryover on the owner's
+  unfinished Listening copies), which both Listening shelves show as `5/12`. `_first_rating` / `_owes_sheet`
   (taste-overlap sheet), `_notify_rating` / `_notify_review` (push), `fill_tracklist` (merge).
 - **Open (Q15):** `GET /albums/{id}/report` (`album_report`) has no client since the web report
   component was deleted. It does real work (per-song bang/skip, album rank, distribution, artist

@@ -633,7 +633,18 @@ function AlbumCell({
               ~{album.predictedScore.toFixed(2)}
             </Text>
           </View>
+        ) : album.status === 'listening' && album.songsTotal > 0 ? (
+          <View style={styles.predBadge}>
+            <Text style={styles.predText} numberOfLines={1} maxFontSizeMultiplier={NUM_SCALE_CAP}>
+              {album.songsRated}/{album.songsTotal}
+            </Text>
+          </View>
         ) : null}
+        {album.status === 'listening' && album.songsTotal > 0 && (
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${(album.songsRated / album.songsTotal) * 100}%` }]} />
+          </View>
+        )}
       </View>
       <Text style={styles.albumName} numberOfLines={1}>{album.albumName}</Text>
     </Pressable>
@@ -802,6 +813,9 @@ const styles = StyleSheet.create({
   },
   predText: { fontFamily: fonts.bodyBold, fontSize: 12, color: 'rgba(255,255,255,0.85)', letterSpacing: -0.2 },
   albumName: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSecondary, marginTop: 5 },
+  // How far through a Listening record, along the cover's foot (the web card's bar).
+  progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(0,0,0,0.35)' },
+  progressFill: { height: '100%', backgroundColor: colors.green },
 
   // Rankings filters
   rankFilters: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.lg },

@@ -126,8 +126,31 @@ def list_albums(
     if artist:
         albums = [a for a in albums if artist_in_album(a, artist)]
     hide = not predictions_unlocked(session, target_id)
-    return [_for_viewer(_hide_predictions(a.model_dump()) if hide else a.model_dump(), user.id)
+    progress = _song_progress(session, albums, target_id == user.id)
+    return [{**_for_viewer(_hide_predictions(a.model_dump()) if hide else a.model_dump(), user.id),
+             **progress.get(a.id, {"songs_rated": 0, "songs_total": 0})}
             for a in albums]
+
+
+def _song_progress(session: Session, albums: list[Album], own: bool) -> dict[int, dict]:
+    """{album_id: {"songs_rated", "songs_total"}}: how far through each record
+    the user is, since the list carries no songs (the Listening shelf's 5/12).
+    A song counts once it has a score; on the owner's own Listening copies that
+    includes a carried-over score (carryover.py), which the rating screen counts
+    as done. Carryover runs per copy, so only on the few still mid-album."""
+    ids = [a.id for a in albums]
+    if not ids:
+        return {}
+    out = {aid: {"songs_rated": rated, "songs_total": total} for aid, rated, total in session.exec(
+        select(Song.album_id, func.count(Song.score), func.count(Song.id))
+        .where(Song.album_id.in_(ids)).group_by(Song.album_id)
+    ).all()}
+    if own:
+        for a in albums:
+            p = out.get(a.id)
+            if a.status == "listening" and p and p["songs_rated"] < p["songs_total"]:
+                p["songs_rated"] += len(carryover_for_album(session, a.id, a.user_id))
+    return out
 
 
 def _for_viewer(row: dict, viewer_id: int) -> dict:

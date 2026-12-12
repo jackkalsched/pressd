@@ -59,6 +59,11 @@ export interface Album {
   dateAdded: string
   dateRated: string | null
   songs: Song[]
+  /** Songs scored so far, and songs on the copy. `GET /albums/` sends both
+   *  (it carries no songs; the owner's Listening copies count carried-over
+   *  scores too); any other fetch counts them from `songs`. */
+  songsRated: number
+  songsTotal: number
   predictedTheme: number | null
   predictedThemeReasoning: string | null
   predictedScore: number | null
