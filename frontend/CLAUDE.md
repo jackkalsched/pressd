@@ -101,7 +101,8 @@ outrun the window.
   holding the running average and tracklist. While a rating settles it shows the large spinner over
   `useRecalibrationMessage`; neither platform shows that wait for a single (`isSong`).
   **Gap:** iPhone replaces that wait on a first pass with the rating reveal (`mobile/CLAUDE.md`,
-  `GET /discover/reveal/{id}`); web has no reveal yet.
+  `GET /discover/reveal/{id}`); web has no reveal yet. iPhone also asks about a tied favourite before
+  saving and skips the album refetch after; web still asks after the save (a second `PATCH`) and refetches.
 - `lib/trackHighlight.ts`: `AlbumDetail` (your copy, only when rated) and `CommunityAlbum` read
   `?track=`; the row with that `data-track-id` scrolls to the middle and plays `flash` once.
 

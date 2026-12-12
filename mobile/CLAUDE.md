@@ -96,7 +96,9 @@ opens a note box (`RECOMMENDATION_NOTE_MAX`, optional) with Send, through the re
 success the star flies off the screen (`FlyingStar`, drawn over everything) and the next friend in
 the queue takes the row. The content starts 14% down the screen. Facts come from `GET /discover/reveal/{id}`
 (`fetchRatingReveal`) and `fetchPeopleSheet`; `undefined` is loading, `null` drops the beat. A tie for
-favourite song asks first (`TopSongTiebreak`). Tap skips to the end; Reduce Motion shows it still.
+favourite song is asked on Submit, from the scores on screen, before anything is saved
+(`TopSongTiebreak`); the pick goes out with the rating's `PATCH` as `top_song_id`. The `PATCH`
+reply is the final score: the album isn't refetched (its query is marked stale for the album page). Tap skips to the end; Reduce Motion shows it still.
 **Continue** starts a cover flight keyed `thread:<albumId>`, replaces the screen with the album page
 and pushes the record's thread, whose top-bar cover catches it (squash, spring, green ring, buzz)
 and opens the room around it. `CoverFlightHost` is mounted once in `app/_layout.tsx`. The flight

@@ -13,7 +13,7 @@ from ..database import get_session
 from ..deps import current_user, authorize_view, are_friends, public_user
 from ..models import Album, Song, SongAudioFeatures, PressUser, Like, Comment, OverlapSheet
 from ..scoring import (
-    compute_a_score, recompute_user_scores, predictions_unlocked, BANG_THRESHOLD,
+    compute_a_score, recompute_user_scores, score_one_album, predictions_unlocked, BANG_THRESHOLD,
     PREDICTION_FIELDS, SKIP_THRESHOLD, SINGLE_MAX_TRACKS, is_single_release,
 )
 from ..global_rating import invalidate_cache as invalidate_global_ratings
@@ -323,6 +323,7 @@ def update_album(
         raise HTTPException(status_code=403, detail="Not your album")
 
     first_rating = _first_rating(album.status, album.rated_at, data)
+    was_rated = album.status == "rated"
 
     for key, value in data.items():
         if key in ALBUM_MUTABLE_FIELDS:
@@ -370,16 +371,22 @@ def update_album(
         invalidate_global_ratings()
         session.refresh(album)
     elif any(k in data for k in ("theme", "replay_value", "production", "distinctness", "status")):
-        # The rater's library only — the same thing changing factor weights does
-        # (users.py). A new rating also nudges the userbase prior that everyone
-        # else is shrunk toward, but by at most ~0.01 over a busy day, so the
-        # full rescore runs nightly in the worker instead of here, where its
-        # cost grew with every rating in the database. See
-        # scoring.recompute_all_scores.
-        recompute_user_scores(session, user)
-        session.commit()
-        invalidate_global_ratings()
-        session.refresh(album)
+        # This album is scored now against the averages as of the last rescore
+        # (scoring.score_one_album), and that's the score the rater sees. The
+        # library rescore — new averages, every other score that moves with
+        # them, and this one settled against them — runs after the reply
+        # (_rescore_library), since on a 500-album library it was most of the
+        # wait. Everyone else's scores follow the nightly rescore, as before
+        # (scoring.recompute_all_scores).
+        if album.status == "rated":
+            score_one_album(session, album, user)
+            session.add(album)
+            session.commit()
+            invalidate_global_ratings()
+            session.refresh(album)
+        # An autosave of a record still being rated changes no rated score.
+        if album.status == "rated" or was_rated:
+            background.add_task(_rescore_library, user.id)
 
     if first_rating and not rated_elsewhere:
         _notify_rating(session, background, album, user)
@@ -394,6 +401,22 @@ def update_album(
     # songs, so a client that renders from the PATCH response — the share card
     # does — saw a record with no tracks at all.
     return {**album.model_dump(), "songs": [s.model_dump() for s in album.songs]}
+
+
+def _rescore_library(user_id: int) -> None:
+    """The rater's library rescore, after the reply (update_album). Its own
+    session: the request's is closed by now."""
+    from ..database import engine
+    try:
+        with Session(engine) as session:
+            user = session.get(PressUser, user_id)
+            if user is None:
+                return
+            recompute_user_scores(session, user)
+            session.commit()
+        invalidate_global_ratings()
+    except Exception as e:
+        print(f"[_rescore_library] failed for user {user_id}: {e}")
 
 
 def _queue_predictions(album_id: int):

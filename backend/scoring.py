@@ -1,4 +1,6 @@
 import statistics as _statistics
+import threading as _threading
+import time as _time
 
 WEIGHTS = {
     "song":         1.00,
@@ -285,7 +287,12 @@ def recompute_user_scores(session, user, prior: dict | None = None) -> int:
     until refreshed; every caller commits next, which expires them."""
     from sqlalchemy import text
 
+    if prior is None:
+        prior = get_global_factor_stats(session)
+        _remember_prior(prior)
     factor_stats = get_factor_stats(session, user_id=user.id, prior=prior)
+    with _CACHE_LOCK:
+        _USER_STATS[user.id] = factor_stats
     weights = get_user_weights(user)
 
     rows = session.execute(
@@ -320,6 +327,65 @@ def recompute_user_scores(session, user, prior: dict | None = None) -> int:
 
     write_scores(session, changed)
     return count
+
+
+# The averages a rating is z-scored against, as of the last library rescore.
+# Finishing a rating scores that one album against these straight away and
+# replies; the rescore that moves the averages (and every other score in the
+# library) runs after the reply (routers/albums.py, _rescore_library), so the
+# rater never waits on it (Jack's decision, December 2026). One process holds
+# them (backend/CLAUDE.md, P5); a miss reads them fresh.
+_PRIOR_TTL_S = 600
+_CACHE_LOCK = _threading.Lock()
+_PRIOR: dict = {"at": 0.0, "value": None}
+_USER_STATS: dict[int, dict] = {}
+
+
+def _remember_prior(prior: dict) -> None:
+    with _CACHE_LOCK:
+        _PRIOR["value"] = prior
+        _PRIOR["at"] = _time.monotonic()
+
+
+def cached_prior(session) -> dict:
+    """The userbase prior, re-read at most every _PRIOR_TTL_S."""
+    with _CACHE_LOCK:
+        value, at = _PRIOR["value"], _PRIOR["at"]
+    if value is not None and _time.monotonic() - at < _PRIOR_TTL_S:
+        return value
+    prior = get_global_factor_stats(session)
+    _remember_prior(prior)
+    return prior
+
+
+def cached_user_stats(session, user_id: int) -> dict:
+    """One user's shrunk factor stats as of their last rescore."""
+    with _CACHE_LOCK:
+        stats = _USER_STATS.get(user_id)
+    if stats is not None:
+        return stats
+    stats = get_factor_stats(session, user_id=user_id, prior=cached_prior(session))
+    with _CACHE_LOCK:
+        _USER_STATS[user_id] = stats
+    return stats
+
+
+def score_one_album(session, album, user) -> float | None:
+    """An album's score from its own songs and factors against the cached
+    averages: what a finished rating shows before the library rescore. Sets
+    and returns `album.score` (None while a full album still lacks factors)."""
+    scored = [s.score for s in album.songs if s.score is not None]
+    if not scored:
+        return album.score
+    mean = sum(scored) / len(scored)
+    factors = (album.theme, album.replay_value, album.production, album.distinctness)
+    if None not in factors:
+        album.score = compute_album_score(
+            [mean], *factors, cached_user_stats(session, user.id), get_user_weights(user),
+        )
+    elif len(album.songs) <= EP_MAX_TRACKS:
+        album.score = round(mean, 2)
+    return album.score
 
 
 # Rows per UPDATE statement: two bound values each, well under Postgres's

@@ -255,10 +255,17 @@ hidden, not deleted.
 
 **Submit a rating.** `GET /albums/{id}` (carryover) → `shared/src/rating.ts seedDrafts` →
 `POST /songs/batch-rate` (writes scores, **no recompute**) → `PATCH /albums/{id}` (`update_album`:
-status + factors; `recompute_user_scores` for the rater's library only, one aggregate query and one
-`UPDATE … FROM (VALUES …)` of the scores that moved (`write_scores`: a list of parameter sets is a
-round trip per album on psycopg2, and the moving prior drifts nearly every score on every save); `invalidate_cache()`; `_queue_song_repredictions`, which
-fails on Render, Q11) → returns album + songs (the share card renders from it). Nightly,
+status + factors, and `top_song_id` when the phone asked about a tie first; the album is scored at
+once against the **cached** averages, `scoring.score_one_album` over `cached_prior` (re-read every
+10 min) and `cached_user_stats` (as of the user's last rescore); `invalidate_cache()`;
+`_queue_song_repredictions`, which fails on Render, Q11) → returns album + songs, which the phone
+uses as the final score (no refetch). **After the reply** (Jack's decision: the rater never waits on
+it) `_rescore_library` runs `recompute_user_scores` for the rater's library (one aggregate query and
+one `UPDATE … FROM (VALUES …)` of the scores that moved, `write_scores`: a list of parameter sets is
+a round trip per album on psycopg2, and the moving prior drifts nearly every score), which also
+settles the just-rated album against its new averages and refreshes the caches; an autosave of an
+unrated album skips it. So the score shown on finishing can differ slightly from the one stored a
+moment later, most for a small library. Nightly,
 `rescore_library_scores` makes every user's scores exact against the day's prior; other users' stored
 scores lag by the day's drift in the shared prior meanwhile (negligible at two decimals). Charts
 recompute from raw ratings and are unaffected.

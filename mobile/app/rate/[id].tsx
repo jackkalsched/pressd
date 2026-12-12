@@ -34,7 +34,6 @@ import {
   updateAlbum,
   fetchFactorStats,
   fetchFactorWeights,
-  setTopSong,
   fetchRatingReveal,
   fetchPeopleSheet,
   logSheetEvent,
@@ -412,10 +411,11 @@ export default function RatingScreen() {
     setIdx(i)
   }
 
-  const persist = async (status: 'rated' | 'listening') => {
+  const persist = async (status: 'rated' | 'listening', topSongId?: number): Promise<Album | undefined> => {
     if (!album) return
     await batchRateSongs(sortedSongs.map((song, i) => ({ id: song.id, score: scores[i] ?? null })), userId)
-    await updateAlbum(album.id, {
+    return updateAlbum(album.id, {
+      ...(topSongId != null ? { top_song_id: topSongId } : {}),
       ...(isEP
         ? {}
         : {
@@ -506,39 +506,48 @@ export default function RatingScreen() {
     })
   }
 
+  // Submit asks about a tie for favourite first, from the scores on screen, so
+  // the pick goes out with the rating instead of as a save of its own after it.
+  const startSubmit = () => {
+    if (!album) return
+    const local = { ...album, songs: sortedSongs.map((s, i) => ({ ...s, score: scores[i] ?? null })) }
+    if (tiedTopSongs(local).length > 1) setTiebreak(local)
+    else submit.mutate(undefined)
+  }
+
   const submit = useMutation({
     onMutate: () => {
       const reveal = !isEditing && !isSong
       revealingRef.current = reveal
       if (reveal) setRevealing(true)
     },
-    mutationFn: async () => {
-      await persist('rated')
+    mutationFn: async (topSongId: number | undefined) => {
+      const saved = await persist('rated', topSongId)
       // After the rating, never as part of it: a note is a consequence of
       // having rated the record, and a thread that refuses a post must not be
       // able to cost someone the rating they just spent an album on. One
       // request, because a client-side loop would lose writing outright if the
       // connection dropped halfway through.
       await publishThoughts(albumId, review.trim() || null).catch(() => {})
+      return saved
     },
-    onSuccess: async () => {
+    onSuccess: (saved) => {
       setError(null)
       haptics.success()
       queryClient.invalidateQueries({ queryKey: ['albums'] })
       queryClient.invalidateQueries({ queryKey: ['stats'] })
-      queryClient.invalidateQueries({ queryKey: ['album', albumId] })
-      const fresh = await fetchAlbum(albumId).catch(() => null)
-      if (!fresh) {
+      // The save answers with the album, its new score and its songs, so it
+      // isn't fetched again here; marked stale, the album page reads it fresh
+      // once it opens.
+      queryClient.invalidateQueries({ queryKey: ['album', albumId], refetchType: 'none' })
+      if (!saved) {
         revealingRef.current = false
         setRevealing(false)
         closeFlow()
         return
       }
-      // Ask about a tie first, since the share card and the reveal's count-up
-      // both follow from the one favourite.
-      if (tiedTopSongs(fresh).length > 1) setTiebreak(fresh)
-      else if (revealingRef.current) loadReveal(fresh.score ?? null)
-      else setShareAlbum(fresh)
+      if (revealingRef.current) loadReveal(saved.score ?? null)
+      else setShareAlbum(saved)
     },
     onError: () => {
       revealingRef.current = false
@@ -547,31 +556,6 @@ export default function RatingScreen() {
     },
   })
 
-  const afterTiebreak = (a: Album) => {
-    if (revealingRef.current) loadReveal(a.score ?? null)
-    else setShareAlbum(a)
-  }
-
-  // Recording the pick shouldn't be able to cost someone their share card, so a
-  // failure here falls through to it rather than stranding them on the dialog.
-  const chooseTopSong = useMutation({
-    mutationFn: (songId: number) => setTopSong(albumId, songId),
-    // Carry the album we already hold rather than the one the request echoes
-    // back. It has the songs the share card is built from, and this way the
-    // card doesn't depend on the response shape of an endpoint it never reads
-    // directly.
-    onSuccess: (_updated, songId) => {
-      if (tiebreak) afterTiebreak({ ...tiebreak, topSongId: songId })
-    },
-    // A failed write shouldn't cost them the card, and shouldn't claim a pick
-    // that never landed either.
-    onError: () => { if (tiebreak) afterTiebreak(tiebreak) },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['album', albumId] })
-      queryClient.invalidateQueries({ queryKey: ['reviews'] })
-      setTiebreak(null)
-    },
-  })
 
   const saveDraft = useMutation({
     mutationFn: () => persist(isEditing ? 'rated' : 'listening'),
@@ -650,11 +634,14 @@ export default function RatingScreen() {
         visible
         songs={tied}
         score={tied[0]?.score ?? 0}
-        busy={chooseTopSong.isPending}
-        onPick={(songId) => chooseTopSong.mutate(songId)}
-        onSkip={() => {
-          afterTiebreak(tiebreak)
+        busy={false}
+        onPick={(songId) => {
           setTiebreak(null)
+          submit.mutate(songId)
+        }}
+        onSkip={() => {
+          setTiebreak(null)
+          submit.mutate(undefined)
         }}
       />
     )
@@ -981,7 +968,7 @@ export default function RatingScreen() {
 
               <Pressable
                 style={[styles.submit, busy && styles.submitOff]}
-                onPress={() => submit.mutate()}
+                onPress={startSubmit}
                 disabled={busy}
               >
                 {submit.isPending ? (
