@@ -96,14 +96,17 @@ one scale); `shared/src/api.ts` (both apps); `song_score_model` (the whole ML pi
 - `public_user` (id, name, avatar, bio) is the only shape one user may see of another; `own_user`
   adds the caller's private state and backs `auth_response` and `GET /users/me`. Returning a
   `PressUser` row hands every column (email, provider ids) to the caller.
-- `JWT_SECRET` falls back to a public literal with no startup assertion (P12). It is assumed, not
-  verified, that Render sets it and `FIREBASE_CREDENTIALS_JSON`.
+- `JWT_SECRET` falls back to a public literal for local runs; on Render (`RENDER` set) the web
+  service refuses to start without it (`main.on_startup`; not in `deps.py`, which the workers
+  import). It is assumed, not verified, that Render sets `FIREBASE_CREDENTIALS_JSON`.
 - Open by design: `routers/public.py` (aggregate marketing charts; nothing per-user may ever go
-  there; it duplicates rather than shares `discover.py`'s charts), account creation, invite lookup,
+  there; it duplicates rather than shares `discover.py`'s charts), sign-in (account creation happens there), invite lookup,
   avatar/banner/bin-cover bytes (an `<img>` can't send a header), and the `/search/*` catalog proxies.
 - `routers/util.py` requires a signed-in caller, declared once on the `APIRouter`
   (`dependencies=[Depends(current_user)]`), because the original gap was endpoints added without it.
-  The apps use `album-color`, `artist-image` and `backfill-covers`; the rest is a maintenance console.
+  The apps use `album-color`, `artist-image` and `backfill-covers`; the rest is a maintenance console
+  (genre backfills, model download, audio analysis), each also behind `admin_user`: only ids in
+  `ADMIN_USER_IDS` (comma-separated; unset means nobody) may call them.
 
 ## Account deletion (`DELETE /users/me`, `users.delete_own_account`)
 
@@ -322,13 +325,8 @@ recipient's shell copy is missing but leaves anything they've engaged with alone
   `_queue_song_repredictions` always raises (caught and printed); `_queue_predictions` guards its
   import (`predict_single`), so only its song-model stage no-ops; `_queue_genre_tagging` works.
   Probably intended since the worker split; unconfirmed.
-- **Open (Q7 residual):** `/util/*` keeps strangers out but not signed-in users: anyone can call
-  `/util/backfill-genres?override=true`. The suggested fix is moving the maintenance routes out of
-  HTTP, beside `run_audio_ingest.sh`.
 - `routers/stats.py`: `/stats/score-range` has no caller left. `/stats/analysis` is an uncached Claude
   call (P10); no client calls it.
-- `/aoty/*` (Discogs-backed discographies) has no client left; it degrades in dev without
-  `DISCOGS_TOKEN`.
 - `PUT /albums/{id}/review` edits a review later; both it and the rating flow's `publishThoughts`
   post into the thread through `threads.sync_review_post`.
 
@@ -383,8 +381,6 @@ a new key, not a table. Hottest paths: `/discover/charts`, `/social/compare`,
 | P7 | Many migration statements every boot, incl. `DELETE`s and full-table `UPDATE`s | LOW–MED | a `schema_version` table |
 | P8 | Render's pool (5 + 10) equals the whole project's 15 pooler clients | HIGH at scale | size against limit ÷ instances, or the transaction pooler |
 | P10 | `GET /stats/analysis`: uncached, untimed, unbounded Claude call in a blocking `def`, reachable for a friend's library | MEDIUM, latent | delete, or cap + cache |
-| P11 | `/util/*` needs sign-in but not admin (Q7) | LOW | move maintenance routes out of HTTP |
-| P12 | `JWT_SECRET` defaults to a public literal, no startup assertion | MEDIUM, fails open | raise at import when unset in production |
 | P13 | Render Starter (512 MB) OOM'd: glibc gave each pool thread its own arena holding the high-water mark of heavy reads (Pressd-wide artist page, charts, trending, stats summary, friends overlap). `memory.py` + `MALLOC_ARENA_MAX` hold it | MEDIUM | if it recurs: aggregate those reads in SQL, else a bigger instance |
 
 ## Analytics seams

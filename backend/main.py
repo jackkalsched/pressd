@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import memory
 from .database import init_db
-from .routers import albums, songs, stats, search, aoty, util, audio, users, auth, social, comments, discover, public, discussions, overlap, search_all, bins
+from .routers import albums, songs, stats, search, util, audio, users, auth, social, comments, discover, public, discussions, overlap, search_all, bins
 
 app = FastAPI(title="Pressd API")
 
@@ -23,6 +23,11 @@ app.add_middleware(
 
 @app.on_event("startup")
 def on_startup():
+    # Refuse to serve on Render without a real signing key: deps.py falls back to
+    # a literal that is public in this repo, and any token signed with it would
+    # pass. Checked here, not in deps.py, because the workers import deps too.
+    if os.getenv("RENDER") and not os.getenv("JWT_SECRET"):
+        raise RuntimeError("JWT_SECRET is not set")
     init_db()
 
 
@@ -38,7 +43,6 @@ app.include_router(songs.router)
 app.include_router(stats.router)
 app.include_router(search.router)
 app.include_router(search_all.router)
-app.include_router(aoty.router)
 app.include_router(util.router)
 app.include_router(audio.router)
 app.include_router(users.router)

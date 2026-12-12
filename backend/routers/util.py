@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 from sqlalchemy import func
 
 from ..database import engine, get_session
-from ..deps import current_user
+from ..deps import admin_user, current_user
 from ..models import Album, ArtistMeta, Song, SongAudioFeatures
 from ..trackkeys import same_album
 
@@ -35,10 +35,10 @@ from ..trackkeys import same_album
 # was one endpoint at a time being written without the dependency, and a rule
 # that has to be remembered ten times is the rule that was already missed.
 #
-# A floor, not a lock: it keeps strangers out, but it does not stop a signed-in
-# user calling /backfill-genres?override=true. The seven maintenance routes have
-# no business being HTTP endpoints at all and belong beside run_audio_ingest.sh
-# — see backend/CLAUDE.md.
+# A floor, not a lock: the seven maintenance routes (genre backfills, model
+# download, audio analysis) also take `admin_user`, so a signed-in user can't
+# rewrite every album's genre with /backfill-genres?override=true. The apps use
+# only album-color, artist-image and backfill-covers.
 router = APIRouter(
     prefix="/util",
     tags=["util"],
@@ -143,7 +143,7 @@ async def _fetch_cover_url(client: httpx.AsyncClient, album: str, artist: str) -
     return None
 
 
-@router.post("/backfill-genres")
+@router.post("/backfill-genres", dependencies=[Depends(admin_user)])
 async def backfill_genres(
     override: bool = False,
     session: Session = Depends(get_session),
@@ -240,7 +240,7 @@ async def _fetch_mb_genre(client: httpx.AsyncClient, album: str, artist: str) ->
     return None
 
 
-@router.post("/backfill-genres-mb")
+@router.post("/backfill-genres-mb", dependencies=[Depends(admin_user)])
 async def backfill_genres_mb(
     override: bool = False,
     limit: int = 0,
@@ -290,7 +290,7 @@ async def backfill_genres_mb(
     }
 
 
-@router.post("/download-models")
+@router.post("/download-models", dependencies=[Depends(admin_user)])
 def download_models():
     """Download Essentia Discogs genre models to backend/models/. Safe to call repeatedly."""
     from ..genre_classifier import download_models as _dl
@@ -477,7 +477,7 @@ def _bulk_analyze_worker(album_ids: list[int], override: bool):
         _analyze_job["current_album"] = None
 
 
-@router.post("/analyze-all")
+@router.post("/analyze-all", dependencies=[Depends(admin_user)])
 def start_analyze_all(
     override: bool = False,
     status_filter: str = "rated",
@@ -509,13 +509,13 @@ def start_analyze_all(
     return {"status": "started", "queued_albums": len(album_ids)}
 
 
-@router.get("/analyze-all/status")
+@router.get("/analyze-all/status", dependencies=[Depends(admin_user)])
 def analyze_all_status():
     """Poll progress of a running bulk audio analysis job."""
     return _analyze_job
 
 
-@router.post("/analyze-all/abort")
+@router.post("/analyze-all/abort", dependencies=[Depends(admin_user)])
 def abort_analyze_all():
     """Signal the running bulk analysis to stop after the current album."""
     with _analyze_lock:
@@ -525,7 +525,7 @@ def abort_analyze_all():
     return {"status": "not_running"}
 
 
-@router.post("/analyze-song")
+@router.post("/analyze-song", dependencies=[Depends(admin_user)])
 def analyze_song_url(
     song_id: int,
     youtube_url: str,

@@ -180,7 +180,6 @@ misspelt name: correct the name first. Archive covers are stored as the `_thumb5
 | Wikipedia (MediaWiki API) | upcoming: "List of {year} albums", parsed from wikitext | none, UA | stored list |
 | Apple Music RSS | most-played albums this week | none | stored list |
 | albumoftheyear.org | new releases, tried first; Cloudflare-blocked | none | — |
-| Discogs | artist discographies (`/aoty/*`, no client left) | `DISCOGS_TOKEN` | `ArtistMeta.albums_json` |
 
 Not integrated: Spotify (removed), fanart.tv (rejected). Search and artist-photo specifics:
 `backend/CLAUDE.md`.

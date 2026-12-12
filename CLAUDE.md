@@ -64,12 +64,12 @@ Worker commands are in `worker/CLAUDE.md`; the audio ingest's in `.claude/rules/
 
 ⚠️ **Local `.env` points at the production database** (`PG_HOST`, Supabase pooler), and `init_db()`
 runs every migration on startup. Starting uvicorn locally after adding an `ALTER TABLE` applies it to
-production. Local `.env` sets neither `JWT_SECRET` (falls back to a public literal) nor `DISCOGS_TOKEN`.
+production. Local `.env` doesn't set `JWT_SECRET` (falls back to a public literal; Render won't start without it).
 `render.yaml` is stale (plan, env vars): don't reason about deploy config from it.
 
 **Env vars** (detail in `backend/CLAUDE.md`). Files: `.env` (root), `frontend/.env.local`, `mobile/.env`.
 - Backend/worker: `DATABASE_URL` or `PG_HOST`/`PG_PORT`/`PG_DB`/`PG_USER`/`PG_PASSWORD`, `JWT_SECRET`,
-  `TOKEN_TTL_DAYS`, `APP_URL`, `ANTHROPIC_API_KEY`, `LASTFM_API_KEY`, `DISCOGS_TOKEN`,
+  `TOKEN_TTL_DAYS`, `APP_URL`, `ANTHROPIC_API_KEY`, `LASTFM_API_KEY`, `ADMIN_USER_IDS`,
   `GENIUS_ACCESS_TOKEN`, `THEME_LLM_MODEL`, `APPLE_BUNDLE_ID`, `FIREBASE_PROJECT_ID`,
   `FIREBASE_CREDENTIALS_JSON` (Render) / `FIREBASE_CREDENTIALS_FILE` (local), `SMTP_*`,
   `DB_POOL_SIZE` / `DB_MAX_OVERFLOW`, `PHONE_HASH_KEY`, `MALLOC_ARENA_MAX` (Render),

@@ -62,8 +62,7 @@ Pressd ratings for {artist}'s stats yet") above the records.
 An ⓘ beside PERCENTILE RANKINGS (both platforms) opens a notecard of what each metric means, from
 `shared/src/artistMetrics.ts`, which **restates `stats._artist_payload`'s formulas: change both**.
 
-Both pages list records newest first and nothing else (no discographies: `fetchAotyAlbums`, `refreshAotyArtist` and the `/aoty` router behind them have no
-caller left). The artist photo is Deezer's
+Both pages list records newest first and nothing else (no discographies). The artist photo is Deezer's
 (`fetchArtistImage`; web shows it only in search rows). Per-artist numbers credit every credited artist
 in full (`credits.album_artists` / `song_artists`).
 

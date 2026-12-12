@@ -22,6 +22,11 @@ JWT_ALGO = "HS256"
 TOKEN_TTL_DAYS = int(os.getenv("TOKEN_TTL_DAYS", "7"))
 
 
+# Who may drive the maintenance routes in routers/util.py: comma-separated user
+# ids. Unset means nobody, so a missing variable closes them rather than opens them.
+ADMIN_USER_IDS = {int(x) for x in os.getenv("ADMIN_USER_IDS", "").split(",") if x.strip().isdigit()}
+
+
 def create_access_token(user_id: int) -> str:
     now = datetime.now(timezone.utc)
     payload = {
@@ -183,3 +188,10 @@ def authorize_thread(
     allowed, reason = thread_access(session, user_id, subject_type, subject_key)
     if not allowed:
         raise HTTPException(status_code=403, detail=f"Thread locked: {reason}")
+
+
+def admin_user(user: PressUser = Depends(current_user)) -> PressUser:
+    """The caller, when they are listed in ADMIN_USER_IDS; 403 for anyone else."""
+    if user.id not in ADMIN_USER_IDS:
+        raise HTTPException(403, "Not allowed")
+    return user
