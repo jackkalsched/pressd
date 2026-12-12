@@ -15,7 +15,7 @@ def test_delete_covers_new_tables():
     from backend.routers.users import delete_own_account
     src = inspect.getsource(delete_own_account)
     for t in ("tasteoverlap", "tasteuser", "overlapsheet", "overlapevent", "songprediction", "contactinvite",
-              "binreport", "binview", "bincover"):
+              "binreport", "binview", "bincover", "postreaction"):
         assert f"DELETE FROM {t}" in src
 
 

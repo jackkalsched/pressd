@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import ReactionBar from '../components/ReactionBar'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Music, Search, UserPlus, Check, Heart, X, Clock, MessageCircle, Star, BookOpen, Users, ChevronDown } from 'lucide-react'
@@ -221,6 +222,7 @@ function FeedCard({ item }: { item: FeedItem }) {
                   />
                   {likeCount > 0 && <span>{likeCount}</span>}
                 </button>
+                {item.post_id != null && <ReactionBar postId={item.post_id} reactions={item.reactions ?? []} max={3} />}
               </div>
             )}
           </div>
@@ -562,6 +564,7 @@ function ReviewCard({ review }: { review: FriendReview }) {
             <Heart size={14} className="transition-transform active:scale-125" fill={liked ? 'currentColor' : 'none'} strokeWidth={liked ? 0 : 1.75} />
             {likeCount > 0 && <span>{likeCount}</span>}
           </button>
+          {review.post_id != null && <ReactionBar postId={review.post_id} reactions={review.reactions ?? []} max={3} />}
         </div>
       </div>
 

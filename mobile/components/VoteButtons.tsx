@@ -11,9 +11,10 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pressable, StyleSheet, Text } from 'react-native'
 import * as haptics from '../lib/haptics'
-import { Heart, MessageCircle } from 'lucide-react-native'
+import { MessageCircle } from 'lucide-react-native'
 import { votePost } from '../lib/api'
-import { colors, fonts, radii, useColors } from '../theme/tokens'
+import WaveHeart from './WaveHeart'
+import { colors, fonts, useColors } from '../theme/tokens'
 
 // Red when given: the same like the feed's heart gives (a review's like is its
 // thread post's up-vote, backend/likes.py).
@@ -34,6 +35,7 @@ export default function VoteButtons({
   const tc = useColors()
   const [vote, setVote] = useState(myVote)
   const [up, setUp] = useState(likes)
+  const [pulse, setPulse] = useState(0)
 
   // A refetch can land with newer numbers than the optimistic ones. Adjusted
   // during render rather than in an effect: an effect would paint the stale
@@ -50,6 +52,7 @@ export default function VoteButtons({
     const next = vote === 1 ? 0 : 1
     setVote(next)
     setUp(up + (next === 1 ? 1 : -1))
+    if (next === 1) setPulse((p) => p + 1)
     haptics.selection()
     try {
       const r = await votePost(postId, 1)
@@ -70,15 +73,23 @@ export default function VoteButtons({
       accessibilityRole="button"
       accessibilityLabel={`Like, ${up}`}
       accessibilityState={{ selected: liked }}
-      style={({ pressed }) => [styles.btn, compact && styles.btnCompact, liked && styles.onUp, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [styles.btn, pressed && { opacity: 0.6 }]}
     >
-      <Heart size={compact ? 14 : 16} color={liked ? UP : tc.inkTertiary} fill={liked ? UP : 'transparent'} />
-      <Text style={[styles.count, compact && styles.countCompact, liked && { color: UP }]}>{up}</Text>
+      <WaveHeart
+        liked={liked}
+        count={up}
+        pulse={pulse}
+        size={compact ? 14 : 16}
+        color={UP}
+        idle={tc.inkTertiary}
+        textStyle={[styles.count, compact && styles.countCompact]}
+      />
     </Pressable>
   )
 }
 
-/** A post's replies: the bubble and how many. Green while they're open. */
+/** A post's replies: the bubble and how many. Green while they're open. Bare,
+ *  as the heart is: no cell behind either. */
 export function ReplyBubble({ count, open, onPress }: { count: number; open: boolean; onPress: () => void }) {
   const tc = useColors()
   return (
@@ -88,7 +99,7 @@ export function ReplyBubble({ count, open, onPress }: { count: number; open: boo
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `${count} ${count === 1 ? 'reply' : 'replies'}` : 'Reply'}
       accessibilityState={{ expanded: count > 0 ? open : undefined }}
-      style={({ pressed }) => [styles.btn, open && styles.onOpen, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [styles.btn, pressed && { opacity: 0.6 }]}
     >
       <MessageCircle size={16} color={open ? tc.green : tc.inkTertiary} />
       <Text style={[styles.count, open && { color: colors.green }]}>{count}</Text>
@@ -97,14 +108,9 @@ export function ReplyBubble({ count, open, onPress }: { count: number; open: boo
 }
 
 const styles = StyleSheet.create({
-  btn: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingVertical: 6, paddingHorizontal: 10,
-    borderRadius: radii.pill, backgroundColor: colors.inset,
-  },
-  btnCompact: { paddingVertical: 4, paddingHorizontal: 8 },
-  onUp: { backgroundColor: 'rgba(192, 57, 43, 0.10)' },
-  onOpen: { backgroundColor: colors.greenSoft },
+  // No cell behind the heart or the bubble (Jack, December 2026); the padding
+  // stays as tap room.
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 4 },
   count: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.inkSecondary },
   countCompact: { fontSize: 11 },
 })

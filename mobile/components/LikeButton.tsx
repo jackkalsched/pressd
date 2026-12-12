@@ -7,17 +7,19 @@
 //
 // Three changes, in order of how much they matter:
 //   1. a real tap target, padded out to 44pt without moving the layout
-//   2. a filled pill once liked, so state is legible at a glance
-//   3. a spring on the heart, so a tap is visibly acknowledged
+//   2. a red, filled heart and count once liked, so state is legible at a
+//      glance (bare: no pill behind it, Jack, December 2026)
+//   3. on a like, the heart pops, sends out sound waves and rolls its count
+//      up (WaveHeart), so a tap is visibly acknowledged
 //
 // The count moves optimistically. A like is a one-byte opinion; waiting for a
 // round trip to redraw it is what made this feel unresponsive on a slow
 // connection, and the parent still reconciles from the server afterwards.
-import { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, Text } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Pressable, StyleSheet } from 'react-native'
 import * as haptics from '../lib/haptics'
-import { Heart } from 'lucide-react-native'
-import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors } from '../theme/tokens'
+import WaveHeart from './WaveHeart'
+import { colors, fonts, useColors } from '../theme/tokens'
 
 const LIKED = '#c0392b'
 
@@ -40,7 +42,7 @@ export default function LikeButton({
   const [n, setN] = useState(count)
   useEffect(() => { setOn(liked); setN(count) }, [liked, count])
 
-  const scale = useRef(new Animated.Value(1)).current
+  const [pulse, setPulse] = useState(0)
 
   function press() {
     const next = !on
@@ -51,13 +53,7 @@ export default function LikeButton({
     // a thing you just took back.
     if (next) {
       haptics.light()
-      scale.setValue(0.8)
-      Animated.spring(scale, {
-        toValue: 1,
-        friction: 3.2,
-        tension: 180,
-        useNativeDriver: true,
-      }).start()
+      setPulse((p) => p + 1)
     }
 
     Promise.resolve(onToggle()).catch(() => {
@@ -75,18 +71,17 @@ export default function LikeButton({
       hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
       accessibilityRole="button"
       accessibilityLabel={on ? `Unlike, ${n} likes` : `Like, ${n} likes`}
-      style={({ pressed }) => [styles.btn, on && styles.btnOn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
     >
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <Heart size={size} color={on ? LIKED : tc.inkTertiary} fill={on ? LIKED : 'transparent'} />
-      </Animated.View>
-      <Text
-        style={[styles.count, on && styles.countOn]}
-        numberOfLines={1}
-        maxFontSizeMultiplier={NUM_SCALE_CAP}
-      >
-        {n}
-      </Text>
+      <WaveHeart
+        liked={on}
+        count={n}
+        pulse={pulse}
+        size={size}
+        color={LIKED}
+        idle={tc.inkTertiary}
+        textStyle={[styles.count, on && styles.countOn]}
+      />
     </Pressable>
   )
 }
@@ -100,12 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     marginVertical: -6,
     marginHorizontal: -10,
-    borderRadius: radii.pill,
-    // A faint ground even when unliked: without it there is nothing to say the
-    // heart is a control rather than a bullet.
-    backgroundColor: 'rgba(120,113,108,0.07)',
   },
-  btnOn: { backgroundColor: 'rgba(192,57,43,0.10)' },
   pressed: { opacity: 0.65 },
   count: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkTertiary },
   countOn: { fontFamily: fonts.bodySemiBold, color: LIKED },

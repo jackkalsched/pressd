@@ -149,6 +149,21 @@ is these copy comments (`fetchComments` / `postComment`), not a thread.
   thread's order still reads stored dislikes). Beside it a speech bubble with the reply count
   (`ReplyBubble`) opens the replies and a reply box (on iPhone right under the post). For You's reply
   count opens the thread at that post (`TopReview.post_id`); the feed's "N replies" opens the thread.
+- On iPhone a like plays `WaveHeart` (`mobile/components/WaveHeart.tsx`, in both `LikeButton` and
+  `VoteButtons`): the heart pops, three arcs pulse out from each side like sound waves, and the count
+  rolls up. Only on a tap that likes, never on unlike or a refetch; still under Reduce Motion. The
+  heart and reply bubble sit bare, with no cell behind them, in threads and the feeds alike (Jack,
+  December 2026). Web has neither yet.
+- **Emoji reactions** sit beside the heart on every post and reply in a thread and on every review
+  with a post in the feeds (For You, Social, web's Reviews tab), on both platforms (`ReactionBar`
+  in each app). The heart stays the like and the up-vote; a reaction orders and counts nothing else.
+  A fixed palette of 12 (`backend/reactions.py` `REACTIONS`, restated in `shared/src/types.ts`:
+  change both); one `postreaction` row per person, post and emoji, so one person may give several,
+  and giving one again takes it back. `POST /posts/{id}/react` toggles and answers the post's
+  chips (`reaction_states`: most given first, the palette breaking ties); every post payload and
+  `like_states` carry them as `reactions`. A review skips the thread gate there (it's reacted to
+  from the feeds, as it's liked); a reply keeps it; a blocked author's post is a 404. Chips move
+  optimistically and roll back on failure; the feeds show the first few and fold the rest into "+N".
 - A like or thread up-vote refreshes every list that shows one (`LIKE_QUERY_KEYS` in
   `shared/src/api.ts`; `VoteButtons` the feeds only).
 

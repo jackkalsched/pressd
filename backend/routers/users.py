@@ -405,21 +405,6 @@ def search_users(
     return [_with_relationship(u, rel) for u in users if u.id not in hidden]
 
 
-@router.post("/")
-def create_user(data: dict, session: Session = Depends(get_session)):
-    name = (data.get("name") or "").strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="name is required")
-    existing = session.exec(select(PressUser).where(PressUser.name == name)).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="Name already taken")
-    user = PressUser(name=name)
-    session.add(user)
-    session.commit()
-    session.refresh(user)
-    return public_user(user)
-
-
 @router.get("/{user_id}/invite-link")
 def get_invite_link(
     user_id: int,
@@ -825,6 +810,7 @@ def delete_own_account(
               dislike_count = (SELECT COUNT(*) FROM postlike l WHERE l.post_id = post.id AND l.value < 0)
             WHERE id = ANY(:ids)"""), {"ids": voted})
     run("DELETE FROM postreport WHERE user_id = :u")
+    run("DELETE FROM postreaction WHERE user_id = :u")
 
     # Recommendations they sent stay in friends' To Listen, but no longer name
     # them or carry their note.

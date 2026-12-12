@@ -38,6 +38,7 @@ import AnchoredMenu from '../../components/AnchoredMenu'
 import Avatar from '../../components/Avatar'
 import FullReviewSheet from '../../components/FullReviewSheet'
 import { useOpenProfile } from '../../lib/useOpenProfile'
+import ReactionBar from '../../components/ReactionBar'
 import VoteButtons, { ReplyBubble } from '../../components/VoteButtons'
 import { threadKey } from '../../lib/refresh'
 import { FlightTarget, useFlightLand, useFlightPhase } from '../../components/CoverFlight'
@@ -237,29 +238,6 @@ export default function ThreadScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={8}
           >
-            <View style={styles.sortRow}>
-              <View style={styles.sortChips}>
-                {SORTS.map((s) => (
-                  <Pressable
-                    key={s.key}
-                    onPress={() => setSort(s.key)}
-                    style={[styles.sortChip, sort === s.key && [styles.sortChipOn, { borderColor: tc.ink }]]}
-                  >
-                    <Text style={[styles.sortText, sort === s.key && styles.sortTextOn]}>
-                      {s.label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              {/* Sits out here rather than in the summary card: it describes the
-                  room, not the record, and the card is for the record. */}
-              {!!page?.summary && (
-                <Text style={styles.raterCount} maxFontSizeMultiplier={NUM_SCALE_CAP}>
-                  {page.summary.raters} {page.summary.raters === 1 ? 'rater' : 'raters'}
-                </Text>
-              )}
-            </View>
-
             <ScrollView
               ref={scrollRef}
               contentContainerStyle={styles.list}
@@ -269,6 +247,31 @@ export default function ThreadScreen() {
               showsVerticalScrollIndicator={false}
             >
               {page?.summary && <Summary summary={page.summary} />}
+
+              {/* The filters sit under the record's numbers, at the head of the posts
+                  they sort (Jack, December 2026). */}
+              <View style={styles.sortRow}>
+                <View style={styles.sortChips}>
+                  {SORTS.map((s) => (
+                    <Pressable
+                      key={s.key}
+                      onPress={() => setSort(s.key)}
+                      style={[styles.sortChip, sort === s.key && [styles.sortChipOn, { borderColor: tc.ink }]]}
+                    >
+                      <Text style={[styles.sortText, sort === s.key && styles.sortTextOn]}>
+                        {s.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {/* Sits out here rather than in the summary card: it describes the
+                    room, not the record, and the card is for the record. */}
+                {!!page?.summary && (
+                  <Text style={styles.raterCount} maxFontSizeMultiplier={NUM_SCALE_CAP}>
+                    {page.summary.raters} {page.summary.raters === 1 ? 'rater' : 'raters'}
+                  </Text>
+                )}
+              </View>
 
               {postsLoading && threadId ? (
                 <VinylSpinner size={48} style={{ marginTop: spacing.xl }} />
@@ -524,7 +527,7 @@ function Summary({ summary }: { summary: ThreadSummary }) {
       {summary.tracks.length > 1 && (
         <>
           <Pressable onPress={() => setOpen((o) => !o)} hitSlop={8} style={[styles.disclosure, styles.everyToggle]}>
-            <Text style={styles.replyToggle}>{open ? 'Hide tracks' : 'Every track'}</Text>
+            <Text style={styles.replyToggle}>{open ? 'Hide tracks' : 'See all tracks'}</Text>
             {open ? <ChevronUp size={13} color={tc.green} /> : <ChevronDown size={13} color={tc.green} />}
           </Pressable>
           {open && (
@@ -602,8 +605,7 @@ function afterMenu(fn: () => void) {
 }
 
 /** Someone's full rating of the record — beside the score on a post, and on a
- *  reply. An icon that drops down one named action, so the icon can stay quiet
- *  while what it opens is still spelled out, with whose it is. */
+ *  reply. A tap opens it straight away (FullReviewSheet). */
 function FullReviewPill({
   name,
   onOpen,
@@ -614,29 +616,16 @@ function FullReviewPill({
   compact?: boolean
 }) {
   const tc = useColors()
-  const anchor = useRef<RNView | null>(null)
-  const [open, setOpen] = useState(false)
   return (
-    <>
-      <Pressable
-        ref={anchor}
-        onPress={() => setOpen(true)}
-        hitSlop={10}
-        accessibilityRole="button"
-        accessibilityLabel={`${name}'s full review`}
-        style={({ pressed }) => pressed && { opacity: 0.5 }}
-      >
-        <FileText size={compact ? 14 : 16} color={open ? tc.green : tc.inkMuted} />
-      </Pressable>
-      <AnchoredMenu
-        visible={open}
-        anchorRef={anchor}
-        onClose={() => setOpen(false)}
-        onSelect={() => afterMenu(onOpen)}
-        options={[{ key: 'review', value: 'review', label: `Access ${name}'s full review`, selected: false }]}
-        align="right"
-      />
-    </>
+    <Pressable
+      onPress={onOpen}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}'s full review`}
+      style={({ pressed }) => pressed && { opacity: 0.5 }}
+    >
+      <FileText size={compact ? 14 : 16} color={tc.inkMuted} />
+    </Pressable>
   )
 }
 
@@ -821,6 +810,7 @@ function PostRow({
             likes={post.likeCount}
             myVote={post.myVote}
           />
+          <ReactionBar postId={post.id} reactions={post.reactions} />
           {/* The bubble opens the replies and starts one of your own; open, it
               folds them away. */}
           <ReplyBubble
@@ -907,6 +897,7 @@ function PostRow({
                         myVote={r.myVote}
                         compact
                       />
+                      <ReactionBar postId={r.id} reactions={r.reactions} />
                       {r.canDelete && (
                         <Pressable
                           onPress={() => confirmDelete(r)}
@@ -995,7 +986,7 @@ const styles = StyleSheet.create({
 
   sortRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md,
+    gap: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.md,
   },
   sortChips: { flexDirection: 'row', gap: spacing.sm, flexShrink: 1 },
   raterCount: { fontFamily: fonts.body, fontSize: 12, color: colors.inkTertiary },
@@ -1063,7 +1054,7 @@ const styles = StyleSheet.create({
   postAuthor: { flex: 1, minWidth: 0, fontFamily: fonts.bodySemiBold, fontSize: 17, color: colors.ink },
   postBody: { fontFamily: fonts.body, fontSize: 15, color: colors.ink, lineHeight: 22 },
   postHidden: { color: colors.inkMuted, fontStyle: 'italic' },
-  postActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  postActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   disclosure: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   replyToggle: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.green },
   // Indented and ruled on the left so a reply reads as hanging off the post
@@ -1080,7 +1071,7 @@ const styles = StyleSheet.create({
   previewMore: { fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.green, marginTop: 5 },
   replyScore: { fontFamily: fonts.display, fontSize: 13 },
   replyBody: { fontFamily: fonts.body, fontSize: 14, color: colors.ink, lineHeight: 20 },
-  replyActions: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  replyActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 6 },
   replyDelete: { marginLeft: spacing.md, padding: 2 },
   tombstone: {
     fontFamily: fonts.body, fontSize: 13, color: colors.inkMuted, fontStyle: 'italic',

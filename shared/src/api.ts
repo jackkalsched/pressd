@@ -4,7 +4,7 @@ import type {
   DiscussionPost, SubjectRef, ThreadMeta, ThreadPage, ThreadSort,
   FeedPost, HeatedMood, HeatedRecord, SubjectType,
   TasteReason, Overlap, OverlapAlbum, PeopleSheetData, SheetPerson, SheetSong, SheetAction, FriendOverlap,
-  SearchResults, SearchGroup, SearchAlbum, SearchArtist, SearchSong, SearchBin,
+  SearchResults, SearchGroup, SearchAlbum, SearchArtist, SearchSong, SearchBin, Reaction,
 } from './types'
 
 // ── Runtime configuration ─────────────────────────────────────────────────────
@@ -1404,33 +1404,6 @@ export async function fetchArtistDetail(
   return res.json()
 }
 
-// ── AOTY ─────────────────────────────────────────────────────────────────────
-
-export interface AotyAlbum {
-  title: string
-  year: number | null
-  type: string
-  mb_id: string
-  cover_url: string | null
-  score: number | null
-}
-
-export interface AotyData {
-  mb_artist_id: string
-  total_on_mb: number
-  unrated: AotyAlbum[]
-}
-
-export async function fetchAotyAlbums(artist: string): Promise<AotyData> {
-  const res = await apiFetch(`${BASE()}/aoty/artist/${encodeURIComponent(artist)}`)
-  if (!res.ok) throw new Error('Artist not found on AOTY')
-  return res.json()
-}
-
-export async function refreshAotyArtist(artist: string): Promise<void> {
-  await apiFetch(`${BASE()}/aoty/artist/${encodeURIComponent(artist)}/refresh`, { method: 'POST' })
-}
-
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 /** Shape both providers return, and the point where the new session token is
@@ -2135,6 +2108,8 @@ export interface FeedItem {
   like_count?: number
   liked_by_me?: boolean
   comment_count?: number
+  /** The post's emoji reactions, when it has a post. */
+  reactions?: Reaction[]
 }
 
 export async function fetchFeed(userId: number): Promise<FeedItem[]> {
@@ -2210,6 +2185,9 @@ export interface FriendReview {
   like_count: number
   liked_by_me: boolean
   comment_count: number
+  /** The review's post in the record's thread, and its emoji reactions. */
+  post_id?: number
+  reactions?: Reaction[]
 }
 
 export async function fetchFriendReviews(sort: 'recent' | 'top' = 'recent'): Promise<FriendReview[]> {
@@ -2233,8 +2211,9 @@ export interface TopReview {
   like_count: number
   liked_by_me: boolean
   comment_count: number
-  /** The review's post in the record's thread, when it has one. */
+  /** The review's post in the record's thread, when it has one, and its emoji reactions. */
   post_id?: number
+  reactions?: Reaction[]
   top_song: { title: string; score: number } | null
   bottom_song: { title: string; score: number } | null
 }
@@ -2347,6 +2326,7 @@ function transformPost(p: Record<string, unknown>): DiscussionPost {
     dislikeCount: (p.dislike_count as number) ?? 0,
     replyCount: (p.reply_count as number) ?? 0,
     myVote: (p.my_vote as number) ?? 0,
+    reactions: (p.reactions as Reaction[] | undefined) ?? [],
     author: a
       ? {
           id: a.id as number,
@@ -2577,6 +2557,19 @@ export async function votePost(
   if (!res.ok) throw new Error('Failed to vote')
   const d = await res.json()
   return { myVote: d.my_vote ?? 0, likeCount: d.like_count ?? 0, dislikeCount: d.dislike_count ?? 0 }
+}
+
+/** Give an emoji to a post, or take back one you gave. Answers the post's
+ *  reactions afterwards. */
+export async function reactToPost(postId: number, emoji: string): Promise<Reaction[]> {
+  const res = await apiFetch(`${BASE()}/posts/${postId}/react`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ emoji }),
+  })
+  if (!res.ok) throw new Error('Failed to react')
+  const d = await res.json()
+  return (d.reactions as Reaction[] | undefined) ?? []
 }
 
 /** Delete your own post or reply. A review post takes the review on your copy

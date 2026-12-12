@@ -36,6 +36,7 @@ import {
   type UserSearchResult,
 } from '../../lib/api'
 import LikeButton from '../../components/LikeButton'
+import ReactionBar from '../../components/ReactionBar'
 import { type FeedPost } from '@pressd/shared/types'
 import { useRefreshOnFocus } from '../../lib/refresh'
 import { useAuth } from '../../lib/auth'
@@ -514,6 +515,7 @@ function ActivityRow({
           <Text style={styles.reviewQuote}>“{item.review_excerpt}”</Text>
           <View style={styles.reviewActions}>
             <LikeButton liked={!!item.liked_by_me} count={item.like_count ?? 0} onToggle={onLike} />
+            {item.post_id != null && <ReactionBar postId={item.post_id} reactions={item.reactions ?? []} max={3} />}
             {/* The review's replies are the thread's, so they're read there. */}
             <Pressable onPress={onOpenReplies} hitSlop={6}>
               <Text style={styles.actionText}>

@@ -52,7 +52,11 @@ export default function FullReviewSheet({ postId, onClose }: { postId: number | 
   const rated = ratedOn(data?.dateRated ?? null)
 
   return (
-    <Modal visible={postId != null} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    // A card centred on the screen over a dimmed backdrop (Jack, December 2026);
+    // a tap outside it closes it.
+    <Modal visible={postId != null} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheet}>
         <View style={styles.head}>
           <Text style={styles.eyebrow}>FULL REVIEW</Text>
@@ -62,11 +66,11 @@ export default function FullReviewSheet({ postId, onClose }: { postId: number | 
         </View>
 
         {isLoading ? (
-          <VinylSpinner size={48} style={{ marginTop: spacing.xxl }} />
+          <VinylSpinner size={48} style={{ marginVertical: spacing.xxl }} />
         ) : isError || !data ? (
           <Text style={styles.empty}>{(error as Error)?.message || 'Could not load that review.'}</Text>
         ) : (
-          <ScrollView contentContainerStyle={styles.body}>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
             <View style={styles.who}>
               {/* Closed first: this is a native modal, and a push from inside one
                   lands behind it. */}
@@ -161,18 +165,27 @@ export default function FullReviewSheet({ postId, onClose }: { postId: number | 
           </ScrollView>
         )}
       </View>
+      </View>
     </Modal>
   )
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1, backgroundColor: colors.bg },
+  backdrop: {
+    flex: 1, alignItems: 'center', justifyContent: 'center',
+    padding: spacing.lg, backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  sheet: {
+    width: '100%', maxWidth: 440, maxHeight: '82%',
+    borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.bg,
+  },
+  scroll: { flexGrow: 0 },
   head: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.sm,
   },
   eyebrow: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.6, color: colors.green },
-  empty: { fontFamily: fonts.body, fontSize: 14, color: colors.inkTertiary, textAlign: 'center', marginTop: spacing.xxl },
+  empty: { fontFamily: fonts.body, fontSize: 14, color: colors.inkTertiary, textAlign: 'center', marginVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   body: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
 
   who: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },

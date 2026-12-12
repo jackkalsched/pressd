@@ -365,10 +365,12 @@ def get_compare(
 
 
 def _like_fields(state: dict) -> dict:
-    """A like state as a feed row's fields; `post_id` only when the review has one."""
+    """A like state as a feed row's fields; `post_id` and the post's emoji
+    `reactions` only when the review has one."""
     out = {k: state[k] for k in ("like_count", "liked_by_me", "comment_count")}
     if state["post_id"] is not None:
         out["post_id"] = state["post_id"]
+        out["reactions"] = state["reactions"]
     return out
 
 

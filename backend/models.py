@@ -672,6 +672,19 @@ class PostLike(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
+class PostReaction(SQLModel, table=True):
+    """One person's emoji on one post (backend/reactions.py). One row per person,
+    post and emoji: several emojis on a post are several rows, and taking one
+    back deletes its row. Counts are read from the rows, never stored."""
+    __table_args__ = (UniqueConstraint("user_id", "post_id", "emoji", name="uq_postreaction"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    post_id: int = Field(foreign_key="post.id", index=True)
+    user_id: int = Field(foreign_key="pressuser.id", index=True)
+    emoji: str = Field(max_length=16)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
 class PostReport(SQLModel, table=True):
     """One person's report of one post. Unique per (user, post) so a repeated
     tap cannot manufacture the count that auto-hides a post (§4.3)."""

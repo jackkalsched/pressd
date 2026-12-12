@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import ReactionBar from '../components/ReactionBar'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, ArrowRight, Heart, MessageCircle, Check, Play, Search, CalendarDays } from 'lucide-react'
@@ -994,6 +995,7 @@ function TopReviewCard({ rv, onOpen, onOpenComments, onOpenAuthor, onLike }: {
           <Heart size={14} fill={liked ? 'currentColor' : 'none'} strokeWidth={liked ? 0 : 1.75} className="transition-transform active:scale-125" />
           {rv.like_count}
         </button>
+        {rv.post_id != null && <ReactionBar postId={rv.post_id} reactions={rv.reactions ?? []} max={4} />}
         <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-(--c-8a7f72) cursor-pointer hover:text-(--c-1c1917)" onClick={onOpenComments}>
           <MessageCircle size={14} strokeWidth={1.75} />
           {rv.comment_count}

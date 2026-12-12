@@ -334,10 +334,20 @@ export interface DiscussionPost {
   replyCount: number
   /** This viewer's own vote: 1 up, -1 down, 0 none. */
   myVote: number
+  /** Emoji reactions, most given first. */
+  reactions: Reaction[]
   author: PostAuthor | null
   canDelete: boolean
   canEdit: boolean
 }
+
+/** One emoji on a post: how many gave it, and whether you did. */
+export interface Reaction { emoji: string; count: number; mine: boolean }
+
+/** The emojis a post can take, in the picker's order. Restates the server's
+ *  palette (backend/reactions.py `REACTIONS`), which refuses any other: change
+ *  both. */
+export const REACTIONS = ['🔥', '😂', '😭', '🤯', '💯', '👀', '😍', '🥲', '🙌', '🤔', '😤', '🎧'] as const
 
 /** The thread plus whether this viewer has earned it. `threadId` is null until
  *  someone posts — threads are created lazily. */

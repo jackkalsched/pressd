@@ -14,6 +14,7 @@ from sqlalchemy import func, text as _sql
 from sqlmodel import Session, select
 
 from .models import Comment, Like
+from .reactions import reaction_states
 
 
 def review_posts(session: Session, albums: list, user_id: int) -> dict[int, dict]:
@@ -36,7 +37,7 @@ def review_posts(session: Session, albums: list, user_id: int) -> dict[int, dict
 
 
 def like_states(session: Session, albums: list, user_id: int) -> dict[int, dict]:
-    """`{album_id: {like_count, liked_by_me, comment_count, post_id}}` for every
+    """`{album_id: {like_count, liked_by_me, comment_count, post_id, reactions}}` for every
     album given: the review post's up-votes and replies when there is one,
     else the copy's `like` and `comment` rows."""
     ids = [a.id for a in albums]
@@ -52,13 +53,15 @@ def like_states(session: Session, albums: list, user_id: int) -> dict[int, dict]
         select(Like.album_id).where(Like.album_id.in_(ids)).where(Like.user_id == user_id)
     ).all())
     posts = review_posts(session, albums, user_id)
+    reactions = reaction_states(session, [p["id"] for p in posts.values()], user_id)
     out: dict[int, dict] = {}
     for a in albums:
         post = posts.get(a.id)
         if post:
             out[a.id] = {"like_count": post["likes"], "liked_by_me": post["mine"],
-                         "comment_count": post["replies"], "post_id": post["id"]}
+                         "comment_count": post["replies"], "post_id": post["id"],
+                         "reactions": reactions.get(post["id"], [])}
         else:
             out[a.id] = {"like_count": likes.get(a.id, 0), "liked_by_me": a.id in mine,
-                         "comment_count": comments.get(a.id, 0), "post_id": None}
+                         "comment_count": comments.get(a.id, 0), "post_id": None, "reactions": []}
     return out

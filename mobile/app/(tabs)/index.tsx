@@ -39,6 +39,7 @@ import SettingsSheet from '../../components/SettingsSheet'
 import RecommendSheet from '../../components/RecommendSheet'
 import HeatedDiscussions from '../../components/HeatedDiscussions'
 import LikeButton from '../../components/LikeButton'
+import ReactionBar from '../../components/ReactionBar'
 import { useRefreshOnFocus } from '../../lib/refresh'
 import { markRecsSeen, recTime, useRecsSeen } from '../../lib/recsSeen'
 import {
@@ -779,6 +780,7 @@ function ReviewCell({ review, first, onOpen, onOpenReplies, onOpenUser, onLike }
               own Pressables take the tap before the cell's. */}
           <View style={styles.reviewActions}>
             <LikeButton liked={!!review.liked_by_me} count={review.like_count} onToggle={onLike} />
+            {review.post_id != null && <ReactionBar postId={review.post_id} reactions={review.reactions ?? []} max={2} />}
             <Pressable style={styles.reviewAction} onPress={onOpenReplies} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${review.comment_count} replies, open the discussion`}>
               <MessageCircle size={15} color={tc.inkMuted} />
               <Text style={styles.reviewActionText}>{review.comment_count}</Text>

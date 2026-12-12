@@ -8,6 +8,7 @@
 // action sheet becomes an overflow button that appears on hover or focus, and
 // the composer sends on Enter the way every other web composer here does.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import ReactionBar from '../components/ReactionBar'
 import { Link, useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -754,12 +755,13 @@ function PostRow({
         </p>
       )}
 
-      <div className="flex items-center gap-2 mt-2.5">
+      <div className="flex flex-wrap items-center gap-2 mt-2.5">
         <VoteButtons
           postId={post.id}
           likes={post.likeCount}
           myVote={post.myVote}
         />
+        <ReactionBar postId={post.id} reactions={post.reactions} />
         {/* The bubble opens the replies and starts one of your own; open, it
             folds them away. */}
         <ReplyBubble
@@ -824,6 +826,7 @@ function PostRow({
                         myVote={r.myVote}
                         compact
                       />
+                      <ReactionBar postId={r.id} reactions={r.reactions} />
                       {r.canDelete && (
                         <button
                           type="button"

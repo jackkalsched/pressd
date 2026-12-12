@@ -29,7 +29,8 @@ from sqlmodel import Session, select
 
 from ..database import get_session
 from ..deps import authorize_thread, current_user, public_user, thread_access
-from ..models import Album, Post, PostLike, PostReport, PressUser, Song, Thread
+from ..models import Album, Post, PostLike, PostReaction, PostReport, PressUser, Song, Thread
+from ..reactions import REACTIONS, reaction_states
 from ..threads import _recount, display_for, get_or_create_thread, thread_summary
 from ..push import send_push, tokens_for_user
 from ..trackkeys import subject_key_album
@@ -291,7 +292,8 @@ def thread_preview(
     }
 
 
-def _serialize(row, viewer_id: int, scores: dict[int, float], votes: dict[int, int]) -> dict:
+def _serialize(row, viewer_id: int, scores: dict[int, float], votes: dict[int, int],
+               reactions: dict[int, list[dict]]) -> dict:
     (pid, uid, parent_id, body, kind, is_spoiler, created_at, edited_at, deleted_at,
      like_count, dislike_count, reply_count, name, avatar, spoiler_flags) = row
     removed = deleted_at is not None
@@ -308,6 +310,7 @@ def _serialize(row, viewer_id: int, scores: dict[int, float], votes: dict[int, i
         "dislike_count": dislike_count or 0,
         "my_vote": votes.get(pid, 0),
         "reply_count": reply_count or 0,
+        "reactions": [] if removed else reactions.get(pid, []),
         "author": None if uid is None else {
             "id": uid, "name": name or "Unknown", "avatar_url": avatar,
             "score": scores.get(uid),
@@ -393,6 +396,8 @@ def list_posts(
             "SELECT post_id, value FROM postlike WHERE user_id = :u AND post_id IN :ids"),
             {"u": user.id, "ids": tuple(ids)}).fetchall()}
 
+    reactions = reaction_states(session, ids, user.id)
+
     next_cursor = None
     if more:
         next_cursor = str(rows[-1][0]) if sort == "newest" else str(offset + PAGE_SIZE)
@@ -403,7 +408,7 @@ def list_posts(
         # someone rates the record, and a sentence written into a post row is
         # wrong by the next morning. See threads.thread_summary.
         "summary": thread_summary(session, thread),
-        "posts": [_serialize(r, user.id, scores, votes) for r in rows],
+        "posts": [_serialize(r, user.id, scores, votes, reactions) for r in rows],
         "next_cursor": next_cursor,
     }
 
@@ -528,7 +533,8 @@ def list_replies(
         votes = {r[0]: r[1] for r in session.execute(_sql(
             "SELECT post_id, value FROM postlike WHERE user_id = :u AND post_id IN :ids"),
             {"u": user.id, "ids": tuple(r[0] for r in rows)}).fetchall()}
-    return [_serialize(r, user.id, scores, votes) for r in rows]
+    reactions = reaction_states(session, [r[0] for r in rows], user.id)
+    return [_serialize(r, user.id, scores, votes, reactions) for r in rows]
 
 
 @router.get("/posts/{post_id}/rating")
@@ -707,6 +713,46 @@ def vote_post(
     session.add(post)
     session.commit()
     return {"my_vote": want, "like_count": post.like_count, "dislike_count": post.dislike_count}
+
+
+class React(BaseModel):
+    emoji: str = PydField(max_length=16)
+
+
+@router.post("/posts/{post_id}/react")
+def react_to_post(
+    post_id: int,
+    payload: React,
+    user: PressUser = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    """Give an emoji, or take it back if you'd given it. Returns the post's
+    reactions as every post payload carries them.
+
+    A review is reacted to from the feeds too, so it skips the thread gate as
+    the feed's like does: you were shown the review, you didn't walk into the
+    room. A reply is only ever seen inside the room, so it keeps the gate.
+    """
+    if payload.emoji not in REACTIONS:
+        raise HTTPException(400, "Not a reaction")
+    post = session.get(Post, post_id)
+    if not post or post.deleted_at:
+        raise HTTPException(404, "Post not found")
+    if post.kind == "system":
+        raise HTTPException(400, "Cannot react to a Press'd post")
+    if post.user_id is not None and is_blocked(session, post.user_id, user.id):
+        raise HTTPException(404, "Post not found")
+    if post.kind != "review":
+        thread = session.get(Thread, post.thread_id)
+        authorize_thread(session, user.id, thread.subject_type, thread.subject_key)
+
+    gone = session.execute(_sql(
+        "DELETE FROM postreaction WHERE user_id = :u AND post_id = :p AND emoji = :e RETURNING id"),
+        {"u": user.id, "p": post_id, "e": payload.emoji}).first()
+    if not gone:
+        session.add(PostReaction(user_id=user.id, post_id=post_id, emoji=payload.emoji))
+    session.commit()
+    return {"reactions": reaction_states(session, [post_id], user.id).get(post_id, [])}
 
 
 class Report(BaseModel):
