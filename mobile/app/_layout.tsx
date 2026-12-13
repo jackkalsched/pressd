@@ -6,17 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   useFonts,
   PlayfairDisplay_400Regular,
-  PlayfairDisplay_700Bold,
   PlayfairDisplay_700Bold_Italic,
-  PlayfairDisplay_900Black,
 } from '@expo-google-fonts/playfair-display'
 import { Unbounded_700Bold } from '@expo-google-fonts/unbounded'
-import {
-  PlusJakartaSans_400Regular,
-  PlusJakartaSans_500Medium,
-  PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
-} from '@expo-google-fonts/plus-jakarta-sans'
 import '../lib/api' // configure the shared client before anything fetches
 import { AuthProvider, useAuth } from '../lib/auth'
 import { loadSocialSeen } from '../lib/socialSeen'
@@ -69,14 +61,8 @@ function RootNavigator() {
 
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_400Regular,
-    PlayfairDisplay_700Bold,
     PlayfairDisplay_700Bold_Italic,
-    PlayfairDisplay_900Black,
     Unbounded_700Bold,
-    PlusJakartaSans_400Regular,
-    PlusJakartaSans_500Medium,
-    PlusJakartaSans_600SemiBold,
-    PlusJakartaSans_700Bold,
     // Clash Display isn't on Google Fonts, so it ships as a local file
     // (Fontshare EULA permits app embedding — see assets/fonts/ClashDisplay-LICENSE.txt).
     ClashDisplay_700Bold: require('../assets/fonts/ClashDisplay-Bold.ttf'),

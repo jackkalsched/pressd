@@ -65,7 +65,6 @@ words from another:
 - `body*` Onest (static weights); `label` / `labelBold` Paperlogy, on every `sectionLabel` style.
 - `displayRegular` (quotes, reviews) and `displayItalic` (an album named in a title) stay Playfair;
   `fonts.displayItalic` is a loaded face because iOS can't slant a custom font.
-- The share card keeps Playfair and Plus Jakarta Sans through `fonts.share*`.
 
 ## Device preferences and haptics
 

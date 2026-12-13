@@ -148,8 +148,7 @@ export function useScoreColor(): (score: number) => string {
 // figures from one font and its words from another the way web's unicode-range
 // does; body text in Onest; the small spaced-caps labels in Paperlogy (`label`).
 // Quotes and reviews stay Playfair (`displayRegular`), as does an album named in
-// italic inside a title (`displayItalic`). The share card keeps its own faces
-// (`share*`): it's a picture people post, and web's matches.
+// italic inside a title (`displayItalic`).
 export const fonts = {
   display: 'PressdDisplay_700',
   displayRegular: 'PlayfairDisplay_400Regular',
@@ -173,13 +172,6 @@ export const fonts = {
   label: 'Paperlogy_600',
   labelBold: 'Paperlogy_700',
 
-  // The share card's own faces, unchanged: Playfair and Plus Jakarta Sans.
-  shareDisplay: 'PlayfairDisplay_700Bold',
-  shareDisplayBlack: 'PlayfairDisplay_900Black',
-  shareBody: 'PlusJakartaSans_400Regular',
-  shareBodyMedium: 'PlusJakartaSans_500Medium',
-  shareBodySemiBold: 'PlusJakartaSans_600SemiBold',
-  shareBodyBold: 'PlusJakartaSans_700Bold',
 } as const
 
 export const radii = {

@@ -19,6 +19,8 @@ paths:
   - "frontend/src/components/PassItOnCell.tsx"
   - "frontend/src/components/RecommendModal.tsx"
   - "frontend/src/components/ShareCard.tsx"
+  - "frontend/src/components/ShareFormats.tsx"
+  - "frontend/src/lib/shareStats.ts"
   - "frontend/src/components/covers.tsx"
   - "frontend/src/components/CoverImg.tsx"
   - "frontend/src/components/AlbumCard.tsx"
@@ -36,6 +38,7 @@ paths:
   - "mobile/components/PassItOnCell.tsx"
   - "mobile/components/RecommendSheet.tsx"
   - "mobile/components/ShareCard.tsx"
+  - "mobile/components/ShareFormats.tsx"
   - "mobile/components/CoverImage.tsx"
   - "mobile/components/GenreLinks.tsx"
   - "mobile/lib/passItOn.ts"
@@ -45,7 +48,7 @@ paths:
 
 Source of truth for visual rules both apps share: score and overlap colours, decimals, the spinner,
 predicted scores, covers, For You's order and cards, Heated verdicts, drifting rails, tag links and the
-share card. Loads when you touch these files on either side. Every family file is listed in the root
+share sheet. Loads when you touch these files on either side. Every family file is listed in the root
 `CLAUDE.md`'s index. Each platform's own styling system is in `frontend/CLAUDE.md` / `mobile/CLAUDE.md`.
 **Where a rule names two files, change both.**
 
@@ -174,9 +177,29 @@ Charts tab with the same params plus `t`, a tap stamp the mounted tab resets its
 (`components/GenreLinks.tsx`). Subgenre filtering is searched as you type on both (web a datalist,
 iPhone matches under the filter row). The rater bar still applies, so a niche tag's board can be empty.
 
-## The share card (`ShareCard.tsx`, one per platform)
+## The share sheet (`ShareCard.tsx` + `ShareFormats.tsx`, one pair per platform)
 
-Rasterised client-side (`html2canvas` on web, `captureRef` on iPhone) from the rating response. Its
-geometry lives in both files: every mobile measurement is the web pixel value passed through `u()`. It
-stays light in both appearances (a picture people post) and keeps Playfair and Plus Jakarta Sans
-(`fonts.share*` on iPhone); its sheet's own bar and buttons follow the app.
+Rasterised client-side (`html2canvas` on web, `captureRef` on iPhone) from the album as it is. The
+sheet's top names the format between two arrows that step through Story, Top songs and Banner
+(wrapping; Story first); that one previews below and is what's shared. A step slides the old card out
+and the new one in together over `SLIDE_MS` (440) on an ease-in-out cubic: slow, fast, settling. Every format stays light in both
+appearances (a picture people post); the sheet's own bar and buttons follow the app. Each is laid out
+on its own grid in web pixels, which iPhone scales through `u()` from the width it's given: change both.
+
+- **Story** (1080×1920): blurred cover backdrop under a thinner wash than Top songs (0.4). The header
+  is three lines: the cover beside every credited artist · year and the rated date; the title across the
+  full width (two lines shrinking to fit on iPhone, stepping down a size by length on web); the score on
+  its own line. No bang or skip percentages (Jack's decision). Then the review (three lines);
+  the owner's score distribution with this
+  record marked; every track with a bar and score, the best ▲ and worst ▼ (rows shrink to fit a long
+  record); the four factors on an LP; the mark just under them, clear of the username and reply bar a
+  story app lays over the foot.
+- **Top songs** (920×940): blurred backdrop, mark, cover, title, score, the three best songs, rated
+  date and the average song.
+- **Banner** (1150×290): cover, title, artists, score, in four looks: dark, green (score in white),
+  light, or the blurred cover darkened.
+
+The blur differs by platform: iPhone uses expo-image's `blurRadius`; web draws the cover into a 10px
+canvas and lets the browser smooth it large, since html2canvas ignores CSS `filter`. The distribution
+is the copy's owner's library (`useShareStats`). An iPhone image is captured at
+the preview's size times the screen scale, so a story comes out near 700px wide.

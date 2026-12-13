@@ -58,7 +58,7 @@ Web ports of mobile screens use the full desktop width (For You's pattern), not 
 - Small spaced-caps section labels in **Paperlogy** (`.font-label`, three weights subset to Western
   characters). Clash Display for the wordmark only; Unbounded Bold for the shelf heading only.
 - All are SIL OFL, licences beside them in `public/fonts/`. Demo/personal-use fonts (Cardinel, Urban
-  Shadow) never ship; `.gitignore` names them. The share card keeps Plus Jakarta Sans.
+  Shadow) never ship; `.gitignore` names them.
 
 ## Motion (`index.css`, "Interaction feedback")
 
