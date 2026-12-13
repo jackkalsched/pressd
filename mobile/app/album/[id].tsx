@@ -200,14 +200,14 @@ export default function AlbumDetail() {
   // Tracklist reveal: rows fade + rise as they cross into view, and each new
   // one that crosses ticks the Taptic engine — the list feels like it's being
   // dealt out rather than simply scrolled past. Measured row offsets drive
-  // both, so the haptic lands exactly when a row appears.
+  // both: the click lands halfway through a row's reveal (REVEAL_AT + REVEAL_PX / 2).
   const scrollY = useRef(new Animated.Value(0)).current
   const rowYs = useRef<Map<number, number>>(new Map())
   const crossedCount = useRef(-1)
   const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
     useNativeDriver: true,
     listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-      const line = e.nativeEvent.contentOffset.y + WINDOW_H * 0.82
+      const line = e.nativeEvent.contentOffset.y + WINDOW_H - REVEAL_AT - REVEAL_PX / 2
       let crossed = 0
       rowYs.current.forEach((y) => {
         if (y < line) crossed += 1
@@ -217,7 +217,7 @@ export default function AlbumDetail() {
         crossedCount.current = crossed
         return
       }
-      if (crossed > crossedCount.current) haptics.selection()
+      if (crossed > crossedCount.current) haptics.light()
       crossedCount.current = crossed
     },
   })
@@ -1495,6 +1495,11 @@ function HighlightWash() {
   return <Animated.View pointerEvents="none" style={[styles.highlightWash, { opacity: fade }]} />
 }
 
+// A row starts revealing REVEAL_AT above the screen's foot and is fully in
+// REVEAL_PX of scroll later: short, so each row snaps in rather than drifts.
+const REVEAL_AT = 100
+const REVEAL_PX = 64
+
 /**
  * One track, revealed as it scrolls into view. Rows render visible until they
  * report their offset, so nothing flashes on mount — by the time a row knows
@@ -1512,13 +1517,14 @@ function TrackRow({
   onMeasure: (y: number) => void
 }) {
   const [y, setY] = useState<number | null>(null)
-  const start = (y ?? 0) - WINDOW_H + 90
+  const start = (y ?? 0) - WINDOW_H + REVEAL_AT
   const progress = scrollY.interpolate({
-    inputRange: [start, start + 130],
+    inputRange: [start, start + REVEAL_PX],
     outputRange: [0, 1],
     extrapolate: 'clamp',
   })
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] })
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [26, 0] })
+  const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] })
 
   return (
     <Animated.View
@@ -1529,7 +1535,7 @@ function TrackRow({
       }}
       style={[
         styles.trackRow,
-        y == null ? null : { opacity: progress, transform: [{ translateY }] },
+        y == null ? null : { opacity: progress, transform: [{ translateY }, { scale }] },
       ]}
     >
       {highlighted && <HighlightWash />}
