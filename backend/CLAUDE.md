@@ -196,11 +196,24 @@ decision; Clipse and Rae Sremmurd stay artists.
 
 ## Genres (`genres.py`, `genre_sync.py`, the tagger in `routers/albums.py`)
 
-- An import keeps the catalog's genre (iTunes `primaryGenreName`, Deezer's first genre) through
-  `canonical_genre`, then `_queue_genre_tagging` asks Claude Haiku (`_classify_genre_claude`) for a
-  genre and three subgenres whenever the album lacks **either** (`_needs_genre_tagging`), filling only
-  what's empty. Last.fm (`generate_genres_lastfm.py`) is the fallback when Claude returns nothing or
-  fails; a Claude failure must never raise past it.
+- **`backend/genre_taxonomy.txt` is the source of truth** (Jack, December 2026): 24 main genres at
+  the margin (`GENRES`), every subgenre indented under them (`SUBGENRES`, about 1,050 names; one name
+  may sit in several branches). "Easy Listening" heads a branch but isn't a main genre. Change the
+  taxonomy there; web's `GENRE_COLORS` (`frontend/src/pages/Stats.tsx`) has one colour per main genre: change both.
+- An import keeps the catalog's genre (iTunes `primaryGenreName`, Deezer's first genre) only when the
+  taxonomy has it (`taxonomy_genre`: synonyms, and a name the taxonomy files under one main genre is
+  that genre, so "Disco" is Dance and "K-Pop" is Pop); otherwise it's left empty. Then
+  `_queue_genre_tagging` asks Claude Haiku (`_classify_genre_claude`) for a genre and three subgenres
+  whenever the album lacks **either** (`_needs_genre_tagging`), filling only what's empty. Haiku is
+  shown the whole taxonomy as a cached system block (about 7k tokens) and anything it answers outside
+  it is dropped (`taxonomy_subgenre`, `_clean_subgenres`). Last.fm (`generate_genres_lastfm.py`,
+  whose own Claude backfill calls the same tagger) is the fallback when Claude returns nothing or
+  fails, filtered the same way; a Claude failure must never raise past it.
+- `canonical_genre` / `canonical_subgenre` stay lenient (they rewrite to the taxonomy's spelling when
+  they can and pass anything else through), because copies and the record hooks run through them and
+  must never blank a record's older tags. Stored genres from before the taxonomy (Hip-Hop, Disco,
+  Funk, Afrobeats) are rewritten by `python -m backend.normalize_genres` (`--dry-run` first); one the
+  taxonomy hasn't (Latin) stays until that record is re-tagged.
 - **"Alternative" is a qualifier, never a genre** (`QUALIFIERS`, `genre_qualifier`):
   `canonical_genre("Alternative")` is None, the tagger is told the catalog said it so it picks the
   genre it qualifies, and a bare "Alternative" subgenre is tied to the genre ("Alternative Rock") by

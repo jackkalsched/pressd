@@ -17,7 +17,7 @@ from ..scoring import (
     PREDICTION_FIELDS, SKIP_THRESHOLD, SINGLE_MAX_TRACKS, is_single_release,
 )
 from ..global_rating import invalidate_cache as invalidate_global_ratings
-from ..genres import GENRES, canonical_genre, canonical_subgenre, genre_qualifier
+from ..genres import GENRES, TAXONOMY_TEXT, canonical_genre, canonical_subgenre, genre_qualifier, taxonomy_genre, taxonomy_subgenre
 from ..trackkeys import _clean_album, artist_key, match_title, same_album, subject_key_album
 from ..carryover import carryover_for_album
 from ..credits import album_artists
@@ -462,10 +462,19 @@ def _queue_predictions(album_id: int):
     threading.Thread(target=_run, daemon=True).start()
 
 
-# The tagger's vocabulary lives in backend.genres alongside the synonym map,
-# so the list Claude is prompted with can't drift from the one that normalizes
-# what the scraper and importers send.
-_GENRE_LIST = GENRES
+# The tagger is shown the whole taxonomy (backend/genre_taxonomy.txt, the source
+# of truth) as a cached system block, and whatever it answers outside it is
+# dropped (taxonomy_genre, taxonomy_subgenre).
+_TAGGER_SYSTEM = [{
+    "type": "text",
+    "text": (
+        "You tag albums with Pressd's genre taxonomy. A line at the left margin is "
+        "a main genre; indented lines are its subgenres, nested by family. "
+        '"Easy Listening" is not a main genre, but its subgenres may be used under any genre.\n\n'
+        + TAXONOMY_TEXT
+    ),
+    "cache_control": {"type": "ephemeral"},
+}]
 
 def _classify_genre_claude(
     artist: str, album_name: str, year: int | None, qualifier: str | None = None
@@ -483,19 +492,22 @@ def _classify_genre_claude(
     hint = (
         f'The catalog files it under "{qualifier}", which qualifies a genre rather '
         f'than naming one: choose the genre it qualifies, and include the qualified '
-        f'form (e.g. "{qualifier} Rock", "{qualifier} Folk") among the subgenres.\n\n'
+        f'form (e.g. "{qualifier} Rock", "{qualifier} Metal") among the subgenres.\n\n'
     ) if qualifier else ""
     prompt = (
         f'Album: "{album_name}" by {artist}{year_str}\n\n'
         f'{hint}'
-        f'Classify this album. Respond with JSON only, no explanation:\n'
-        f'{{"genre": "<one of: {", ".join(_GENRE_LIST)}>", '
-        f'"subgenres": ["<specific subgenre 1>", "<specific subgenre 2>", "<specific subgenre 3>"]}}'
+        f'Classify this album. Pick its main genre from the taxonomy\'s main genres '
+        f'({", ".join(GENRES)}) and up to three subgenres, the most specific that '
+        f'fit, written exactly as the taxonomy writes them (from any branch). '
+        f'Respond with JSON only, no explanation:\n'
+        f'{{"genre": "<main genre>", "subgenres": ["<subgenre 1>", "<subgenre 2>", "<subgenre 3>"]}}'
     )
     resp = client.messages.create(
         model="claude-haiku-4-5-20251001",
         max_tokens=120,
         temperature=0,
+        system=_TAGGER_SYSTEM,
         messages=[{"role": "user", "content": prompt}],
     )
     text = resp.content[0].text.strip()
@@ -504,21 +516,20 @@ def _classify_genre_claude(
         if text.startswith("json"):
             text = text[4:]
     data = _json.loads(text.strip())
-    genre = canonical_genre(data.get("genre"))
-    genre = genre if genre in _GENRE_LIST else None
+    genre = taxonomy_genre(data.get("genre"))
     subgenres = _clean_subgenres(data.get("subgenres", []), genre, artist)
     return genre, subgenres
 
 
 def _clean_subgenres(raw: list, genre: str | None, artist: str) -> list[str]:
-    """Up to three house-spelled subgenres, minus the two kinds of filler the
-    tagger returns: the genre itself ("Pop" under Pop) and the artist's name
-    ("Wu-Tang Clan")."""
+    """Up to three subgenres from the taxonomy, in its spelling, minus the two
+    kinds of filler the tagger returns: the genre itself ("Pop" under Pop) and
+    the artist's name ("Wu-Tang Clan"). Anything outside the taxonomy is dropped."""
     def k(v: str | None) -> str:
         return "".join(c for c in (v or "").lower() if c.isalnum())
     out: list[str] = []
     for s in raw or []:
-        sub = canonical_subgenre(s, genre) if isinstance(s, str) else None
+        sub = taxonomy_subgenre(canonical_subgenre(s, genre)) if isinstance(s, str) else None
         if sub and k(sub) not in {k(genre), k(artist)} and sub not in out:
             out.append(sub)
     return out[:3]
@@ -574,9 +585,9 @@ def tag_genre(
                 from generate_genres_lastfm import get_tags_for_album, infer_genres
                 tags = get_tags_for_album(album_id, artist, album_name)
                 genre, lf_subs = infer_genres(tags)
-                genre = canonical_genre(genre)
+                genre = taxonomy_genre(genre)
                 if not subgenres:
-                    subgenres = [x for t in lf_subs if (x := canonical_subgenre(t, genre))][:3]
+                    subgenres = _clean_subgenres(lf_subs, genre, artist)
             except Exception as e:
                 print(f"[genre_tagger] Last.fm failed for album {album_id}: {e}")
 
@@ -697,7 +708,9 @@ def create_copy(session: Session, user_id: int, data: dict) -> Album:
         album_art_url=data.get("cover_url"),
         spotify_id=data.get("spotify_id"),
         total_tracks=data.get("total_tracks"),
-        genre=canonical_genre(data.get("genre")),
+        # Only a catalog genre the taxonomy has: anything else ("Soundtrack",
+        # "Latin") leaves it empty for the tagger.
+        genre=taxonomy_genre(data.get("genre")),
         extra_artists=json.dumps(extra) if extra else None,
         user_id=user_id,
     )

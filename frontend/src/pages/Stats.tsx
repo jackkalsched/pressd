@@ -24,23 +24,32 @@ function gaussianKDE(scores: number[], h: number, xs: number[]): number[] {
   }, 0) / (n * bw))
 }
 
+// One hue per main genre of the taxonomy (backend/genre_taxonomy.txt).
 const GENRE_COLORS: Record<string, string> = {
-  'Hip-Hop':            'var(--c-e07b39)',
-  'Pop':                'var(--c-9b59b6)',
-  'Rock':               'var(--c-e74c3c)',
-  'R&B':                'var(--c-e91e8c)',
-  'Electronic':         'var(--c-3498db)',
-  'Country':            'var(--c-f39c12)',
-  'Folk':               'var(--c-27ae60)',
-  'Jazz':               'var(--c-1abc9c)',
-  'Latin':              'var(--c-e67e22)',
-  'Classical':          'var(--c-7f8c8d)',
-  'Afrobeats':          'var(--c-2ecc71)',
-  'Funk':               'var(--c-d35400)',
-  'Disco':              'var(--c-8e44ad)',
-  'Singer-Songwriter':  'var(--c-16a085)',
+  'Ambient':            'var(--c-8fbfa6)',
   'Blues':              'var(--c-2980b9)',
+  'Classical':          'var(--c-7f8c8d)',
+  'Country':            'var(--c-f39c12)',
+  'Dance':              'var(--c-8e44ad)',
+  'Electronic':         'var(--c-3498db)',
+  'Experimental':       'var(--c-57534e)',
+  'Folk':               'var(--c-27ae60)',
   'Gospel':             'var(--c-c0392b)',
+  'Hip Hop':            'var(--c-e07b39)',
+  'Industrial':         'var(--c-44403c)',
+  'Jazz':               'var(--c-1abc9c)',
+  'Metal':              'var(--c-b91c1c)',
+  'Musical Theatre & Entertainment': 'var(--c-c8a84b)',
+  'New Age':            'var(--c-6ee7b7)',
+  'Pop':                'var(--c-9b59b6)',
+  'Psychedelia':        'var(--c-7c3aed)',
+  'Punk':               'var(--c-be185d)',
+  'R&B':                'var(--c-e91e8c)',
+  'Reggae':             'var(--c-4f7f3a)',
+  'Rock':               'var(--c-e74c3c)',
+  'Singer-Songwriter':  'var(--c-16a085)',
+  'Ska':                'var(--c-d35400)',
+  'Spoken Word':        'var(--c-a08c76)',
 }
 
 function genreColor(genre: string | null | undefined): string {

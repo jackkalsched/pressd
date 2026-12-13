@@ -68,7 +68,7 @@ def test_pick_bin_records_skips_what_a_copy_covers_and_what_has_no_audio():
     kid_a = got[0]
     assert kid_a["album_id"] == -4                       # never meets a real album id
     assert kid_a["album_key"] == album_key("Radiohead", "Kid A")
-    assert kid_a["genre"] == "Hip-Hop"                   # canonical, from the stored resolve
+    assert kid_a["genre"] == "Hip Hop"                    # canonical, from the stored resolve
     assert kid_a["year"] == 2005                         # the entry's own year, else the resolve's
 
 

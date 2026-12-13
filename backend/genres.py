@@ -11,19 +11,46 @@ Matching ignores case, spacing and punctuation, which resolves a whole class of
 these for free: "Singer/Songwriter" and "Singer-Songwriter" reduce to the same
 key, so only genuinely different wording needs an entry in SYNONYMS.
 
-Add to SYNONYMS, not to GENRES. A new canonical genre changes what the tagger
-is allowed to return and what the chart facets offer, which is a bigger
-decision than fixing a spelling.
+The genres and subgenres themselves are backend/genre_taxonomy.txt (Jack,
+December 2026), the one source of truth: GENRES is its main genres, SUBGENRES
+every name under them. Change the taxonomy there; add to SYNONYMS only for a
+different spelling of a main genre.
 """
 import re
+import unicodedata
+from pathlib import Path
 
-# Mirrors the vocabulary the Claude tagger is prompted with. One source of
-# truth: backend.routers.albums imports this rather than keeping its own copy.
-GENRES = [
-    "Hip-Hop", "R&B", "Pop", "Rock", "Electronic", "Folk",
-    "Singer-Songwriter", "Country", "Jazz", "Latin", "Afrobeats",
-    "Classical", "Funk", "Disco", "Blues", "Gospel",
-]
+_TAXONOMY = Path(__file__).with_name("genre_taxonomy.txt")
+# Heads a branch of subgenres without being a genre an album can carry: its
+# subgenres (Lounge, Exotica) may sit under any genre.
+_BRANCH_ONLY = {"Easy Listening"}
+
+
+def _load_taxonomy() -> dict[str, set[str]]:
+    """Each top-level name with every name indented under it, in file order."""
+    tree: dict[str, set[str]] = {}
+    head = None
+    for line in _TAXONOMY.read_text(encoding="utf-8").splitlines():
+        name = line.strip()
+        if not name or name.startswith("#"):
+            continue
+        if line[0].isspace():
+            tree[head].add(name)
+        else:
+            head = name
+            tree[head] = set()
+    return tree
+
+
+_TREE = _load_taxonomy()
+# The tagger's vocabulary; backend.routers.albums prompts with the taxonomy itself.
+GENRES = [g for g in _TREE if g not in _BRANCH_ONLY]
+SUBGENRES = sorted({s for subs in _TREE.values() for s in subs})
+# The tree as the tagger is shown it: the file without its comments.
+TAXONOMY_TEXT = "\n".join(
+    line for line in _TAXONOMY.read_text(encoding="utf-8").splitlines()
+    if line.strip() and not line.lstrip().startswith("#")
+)
 
 # Different wording for a genre already in GENRES. Keys are written in their
 # natural form and reduced the same way as everything else, so the spelling
@@ -35,10 +62,9 @@ GENRES = [
 # would be a reclassification, and a claim about the music rather than about
 # the label. They pass through untouched.
 SYNONYMS = {
-    "Hip-Hop/Rap": "Hip-Hop",
-    "Rap/Hip Hop": "Hip-Hop",
-    "Rap": "Hip-Hop",
-    "Hip Hop": "Hip-Hop",
+    "Hip-Hop/Rap": "Hip Hop",
+    "Rap/Hip Hop": "Hip Hop",
+    "Rap": "Hip Hop",
     "R&B/Soul": "R&B",
     "RnB": "R&B",
     "Soul/R&B": "R&B",
@@ -50,13 +76,25 @@ SYNONYMS = {
 
 
 def _key(value: str) -> str:
-    """Case, spacing and punctuation all dropped, so the many ways of writing
-    one genre collapse onto a single lookup key."""
-    return re.sub(r"[^a-z0-9]", "", value.lower())
+    """Case, accents, spacing and punctuation all dropped, so the many ways of
+    writing one genre ("Musique Concrète", "musique concrete") collapse onto a
+    single lookup key."""
+    folded = "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]", "", folded.lower())
 
 
-_CANONICAL_BY_KEY = {_key(g): g for g in GENRES}
+_SUBGENRE_BY_KEY = {_key(s): s for s in SUBGENRES}
+
+# A catalog genre that the taxonomy files under exactly one main genre is read
+# as that genre ("Disco" is Dance, "Funk" is R&B, "K-Pop" is Pop). One filed
+# under several ("Hardcore") stays as it is for the tagger to decide.
+_homes: dict[str, set[str]] = {}
+for _g in GENRES:
+    for _s in _TREE[_g]:
+        _homes.setdefault(_key(_s), set()).add(_g)
+_CANONICAL_BY_KEY = {k: next(iter(h)) for k, h in _homes.items() if len(h) == 1}
 _CANONICAL_BY_KEY.update({_key(k): v for k, v in SYNONYMS.items()})
+_CANONICAL_BY_KEY.update({_key(g): g for g in GENRES})
 
 # Words that qualify a genre rather than name one. "Alternative" is nothing on
 # its own — it means something as alternative rock, alt-folk, alternative R&B —
@@ -92,6 +130,17 @@ def canonical_genre(raw: str | None) -> str | None:
     return _CANONICAL_BY_KEY.get(_key(cleaned), cleaned)
 
 
+def taxonomy_genre(raw: str | None) -> str | None:
+    """A main genre of the taxonomy, or None: what the tagger may store."""
+    g = canonical_genre(raw)
+    return g if g in GENRES else None
+
+
+def taxonomy_subgenre(raw: str | None) -> str | None:
+    """`raw` in the taxonomy's own spelling, or None when the taxonomy hasn't it."""
+    return _SUBGENRE_BY_KEY.get(_key(raw)) if isinstance(raw, str) and raw.strip() else None
+
+
 # ── Subgenres ────────────────────────────────────────────────────────────────
 #
 # Subgenres have no fixed vocabulary — they're whatever Claude or the scraper
@@ -112,7 +161,6 @@ _ACRONYMS = {"idm", "uk", "us", "edm", "dj", "mc", "nyc", "la"}
 # string after capitalisation, so they also fix tokens Title Case got wrong.
 _PHRASE_FIXES = {
     "Rnb": "R&B",
-    "Hip Hop": "Hip-Hop",
     "Lo Fi": "Lo-Fi",
     "Trip Hop": "Trip-Hop",
     "Soundcloud": "SoundCloud",
@@ -158,6 +206,8 @@ def canonical_subgenre(raw: str | None, genre: str | None = None) -> str | None:
         return None
     if (q := genre_qualifier(cleaned)):
         return f"{q} {genre}" if genre and not genre_qualifier(genre) else None
+    if (named := taxonomy_subgenre(cleaned)):
+        return named
     titled = " ".join(_capitalize_token(t) for t in cleaned.split(" "))
     for wrong, right in _PHRASE_FIXES.items():
         titled = re.sub(rf"\b{re.escape(wrong)}\b", right, titled)

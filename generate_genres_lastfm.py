@@ -237,39 +237,11 @@ def get_tags_for_album(album_id: int, artist: str, album_name: str) -> list[str]
         return []
 
 
-GENRE_LIST = [
-    "Hip-Hop", "R&B", "Pop", "Rock", "Electronic", "Folk",
-    "Singer-Songwriter", "Country", "Jazz", "Latin", "Afrobeats",
-    "Classical", "Funk", "Disco", "Blues", "Gospel",
-]
-
-
 def classify_genre_claude(artist: str, album_name: str, year: int | None) -> tuple[str | None, list[str]]:
-    """Use Claude Haiku to classify main genre + up to 3 subgenres."""
-    import anthropic
-    client = anthropic.Anthropic()
-    year_str = f" ({year})" if year else ""
-    prompt = (
-        f'Album: "{album_name}" by {artist}{year_str}\n\n'
-        f'Classify this album. Respond with JSON only, no explanation:\n'
-        f'{{"genre": "<one of: {", ".join(GENRE_LIST)}>", '
-        f'"subgenres": ["<specific subgenre 1>", "<specific subgenre 2>", "<specific subgenre 3>"]}}'
-    )
-    resp = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=120,
-        temperature=0,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    text = resp.content[0].text.strip()
-    if text.startswith("```"):
-        text = text.split("```")[1]
-        if text.startswith("json"):
-            text = text[4:]
-    data = json.loads(text.strip())
-    genre = data.get("genre") if data.get("genre") in GENRE_LIST else None
-    subgenres = [s for s in data.get("subgenres", []) if isinstance(s, str) and s.strip()][:3]
-    return genre, subgenres
+    """The app's own tagger (backend.routers.albums), so this script tags from
+    the same taxonomy (backend/genre_taxonomy.txt)."""
+    from backend.routers.albums import _classify_genre_claude
+    return _classify_genre_claude(artist, album_name, year)
 
 
 def _subgenre_canon(session) -> dict[str, str]:

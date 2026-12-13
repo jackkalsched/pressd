@@ -1,4 +1,4 @@
-"""One-off backfill: fold existing albums onto the canonical genre spellings.
+"""Fold existing albums onto the canonical genre spellings; run again whenever the taxonomy changes.
 
 The write paths normalize going forward (see backend/genres.py), but rows added
 before that still carry whatever their source spelled. Run once after deploying:

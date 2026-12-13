@@ -1,0 +1,1324 @@
+# Pressd's genre taxonomy (Jack, December 2026): the source of truth for album
+# genres and subgenres. A line at the left margin is a main genre; every line
+# indented under it (two spaces a level) is a subgenre of it, nested as the
+# family tree runs. backend/genres.py reads this file; the Claude tagger may
+# only answer with names written here. A name may sit in several branches.
+# "Easy Listening" heads a branch of subgenres but is not a main genre: its
+# subgenres can be given to an album of any genre.
+
+Ambient
+  Dark Ambient
+    Black Ambient
+    Ritual Ambient
+  Space Ambient
+  Tribal Ambient
+
+Blues
+  Acoustic Chicago Blues
+  Boogie-Woogie
+  Country Blues
+    Delta Blues
+    Hill Country Blues
+    Piedmont Blues
+  Electric Blues
+    British Blues
+    Chicago Blues
+    Electric Texas Blues
+    Swamp Blues
+  Jump Blues
+  New Orleans Blues
+  Piano Blues
+  Soul Blues
+  Vaudeville Blues
+
+Classical
+  Andalusian Classical Music
+  East Asian Classical Music
+    Chinese Classical Music
+      Chinese Literati Music
+      Chinese Opera
+        Peking Opera
+    Japanese Classical Music
+      Gagaku
+      Honkyoku
+      Nagauta
+      Sokyoku
+    Korean Classical Music
+      Hyang-Ak
+      Jeong-Ak
+  Middle Eastern Classical Music
+    Persian Classical Music
+    Turkish Classical Music
+  Minyue
+  South Asian Classical Music
+    Carnatic Classical Music
+    Hindustani Classical Music
+  Southeast Asian Classical Music
+    Burmese Classical Music
+    Gamelan
+      Balinese Gamelan
+      Javanese Gamelan
+        Solonese Gamelan
+    Tembang Sunda Cianjuran
+  Western Classical Music
+    Art Song
+      Lied
+    Ballet
+    Baroque Music
+    Cantata
+    Chamber Music
+    Choral
+    Cinematic Classical
+      Epic Music
+      Spaghetti Western
+    Classical Period
+    Light Music
+    Medieval Classical Music
+    Modern Classical
+      Expressionism
+      Futurism
+      Impressionism
+      Indeterminacy
+      Minimalism
+        Holy Minimalism
+      Musique Concrète Instrumentale
+      Post-Minimalism
+        Totalism
+      Serialism
+      Sonorism
+      Spectralism
+      Stochastic Music
+
+Country
+  Alt-Country
+    Gothic Country
+  Bluegrass
+    Bluegrass Gospel
+    Progressive Bluegrass
+      Jamgrass
+  Contemporary Country
+    Boyfriend Country
+    Bro-Country
+    Neo-Traditionalist Country
+  Cosmic Country
+  Country Folk
+  Country Pop
+    Boyfriend Country
+    Bro-Country
+    Countrypolitan
+    Urban Cowboy
+  Country Soul
+  Honky Tonk
+    Bakersfield Sound
+    Truck Driving Country
+  Nashville Sound
+    Countrypolitan
+  Old-Time
+  Outlaw Country
+    Red Dirt
+  Progressive Country
+  Traditional Country
+    Close Harmony
+    Country Gospel
+      Bluegrass Gospel
+  Western
+  Western Swing
+
+Dance
+  Alternative Dance
+    Grebo
+    New Rave
+  Dance-Pop
+    Bubblegum Dance
+    Disco Polo
+    Funk Melody
+    Romanian Popcorn
+    Tecnorumba
+    Township Bubblegum
+  Disco
+    Boogie
+    Electro-Disco
+      Hi-NRG
+      Italo-Disco
+        Spacesynth
+      Red Disco
+      Space Disco
+    Euro-Disco
+    Latin Disco
+    Mutant Disco
+  Electronic Dance Music
+    Artcore
+    Bérite Club
+    Breakbeat
+      Acid Breaks
+      Baltimore Club
+      Big Beat
+      Breakbeat Hardcore
+        Darkside
+        Hardcore Breaks
+      Breakbeat Kota
+      Florida Breaks
+      Funky Breaks
+      Nu Skool Breaks
+      Progressive Breaks
+      West Coast Breaks
+    Broken Beat
+    Bubblegum Bass
+    Coupé-Décalé
+    Dariacore
+    Deconstructed Club
+    Drum and Bass
+      Atmospheric Drum and Bass
+      Dancefloor Drum and Bass
+      Darkstep
+        Crossbreed
+        Skullstep
+      Drill and Bass
+      Drumfunk
+      Drumstep
+      Halftime
+      Hardstep
+      Jazzstep
+      Jump-Up
+      Jungle
+        Ragga Jungle
+      Liquid Drum and Bass
+      Minimal Drum and Bass
+        Autonomic
+      Neurofunk
+      Techstep
+      Trancestep
+    Dubstep
+      Brostep
+        Briddim
+        Colour Bass
+        Deathstep
+          Minatory
+        Drumstep
+        Future Riddim
+        Tearout
+      Chillstep
+      Dungeon Sound
+      Melodic Dubstep
+      Purple Sound
+      Riddim
+        Future Riddim
+      Tearout
+    East Coast Club
+      Baltimore Club
+      Jersey Club
+      Philly Club
+    EBM
+      Dark Electro
+        Aggrotech
+      Futurepop
+      New Beat
+      TBM
+    Electro
+    Electro Latino
+    Electro Swing
+    Electro-Disco
+      Hi-NRG
+      Italo-Disco
+        Spacesynth
+      Red Disco
+      Space Disco
+    Electroclash
+    Eurobeat
+      J-Euro
+    Eurodance
+      Bubblegum Dance
+      Italo Dance
+    Flex Dance Music
+    Footwork
+      Footwork Jungle
+    Freestyle
+    Funk Mandelão
+      Beat Bruxaria
+      Brazilian Phonk
+      Ritmada
+    Funkot
+      Breakbeat Kota
+    Future Bass
+      Kawaii Future Bass
+    Future Rave
+    Ghettotech
+    Glitch Hop
+      Neurohop
+    Grime
+      Neo-Grime
+      Weightless
+    Hard Dance
+      Hardstyle
+        Euphoric Hardstyle
+        Psystyle
+        Rawstyle
+          Rawphoric
+      Hardtek
+      Jumpstyle
+      NRG
+      UK Hard House
+        Scouse House
+          Hardbass
+        Speed House
+      UK Hardcore
+        Powerstomp
+    Hard Drum
+    Hardcore
+      Acidcore
+      Amigacore
+      Belgian Techno
+      Breakbeat Hardcore
+        Darkside
+        Hardcore Breaks
+      Breakcore
+        Lolicore
+        Mashcore
+        Raggacore
+      Crossbreed
+      Deathchant Hardcore
+      Digital Hardcore
+      Doomcore
+      Freeform Hardcore
+      Frenchcore
+      Gabber
+        Nu Style Gabber
+      Happy Hardcore
+        Bouncy Techno
+        UK Hardcore
+          Powerstomp
+      Hardtek
+      Industrial Hardcore
+      J-Core
+      Speedcore
+        Extratone
+        Splittercore
+      Terrorcore
+      Uptempo Hardcore
+    Hardvapour
+    Hardwave
+    House
+      Acid House
+      Afro House
+      Amapiano
+        Afropiano
+      Ambient House
+      Balearic Beat
+      Ballroom
+      Baltimore Club
+      Bass House
+        Speed House
+      Bassline
+      Big Room House
+      Brazilian Bass
+        Slap House
+      Changa Tuki
+      Chicago Hard House
+      Chicago House
+      Deep House
+        Lo-Fi House
+      Diva House
+        Hardbag
+      Electro House
+        Complextro
+        Dutch House
+        Fidget House
+        French Electro
+        Melbourne Bounce
+      Euro House
+        Hardbag
+      Festival Progressive House
+      French House
+      Funky House
+      Future Funk
+      Future House
+        Future Bounce
+        Slap House
+      G-House
+      Garage House
+        Gospel House
+        Jersey Sound
+      Ghetto House
+        Juke
+      Gqom
+      Hip House
+      Italo House
+      Jackin' House
+      Kwaito
+      Melodic House
+      Microhouse
+      Organic House
+      Outsider House
+        Lo-Fi House
+      Phonk House
+      Progressive House
+      Speed Garage
+      Stutter House
+      Tech House
+        Deep Tech
+        Rominimal
+      Tribal House
+        Guaracha
+      Tropical House
+      UK Hard House
+        Scouse House
+          Hardbass
+        Speed House
+      Vinahouse
+    Hyper Techno
+    Jungle Terror
+    Krushclub
+    Kuduro
+      Batida
+    Makina
+    Melodic Bass
+    Midtempo Bass
+    Moombahcore
+    Moombahton
+    Nerdcore Techno
+    Nu-Disco
+    Singeli
+    Skweee
+    Slimepunk
+    Techno
+      Acid Techno
+      Ambient Techno
+      Belgian Techno
+      Bleep Techno
+      Detroit Techno
+      Freetekno
+      Hard Techno
+        Schranz
+      Hardgroove Techno
+      Industrial Techno
+        Birmingham Sound
+      Melodic Techno
+      Minimal Techno
+        Dub Techno
+      Peak Time Techno
+      TBM
+      Wonky Techno
+    Techno Bass
+    Tecnorumba
+    Trance
+      Acid Trance
+      Big Room Trance
+      Dream Trance
+      Electro Trance
+      Euro-Trance
+        Hands Up
+          Buchiage Trance
+      Hard Trance
+      Ibiza Trance
+      NRG
+      Progressive Trance
+      Psytrance
+        Dark Psytrance
+          Hi-Tech Psytrance
+          Psycore
+        Forest Psytrance
+        Full-On Psytrance
+        Nitzhonot
+        Progressive Psytrance
+        Suomisaundi
+      Tech Trance
+      Uplifting Trance
+      Vocal Trance
+    Trap
+      Heaven Trap
+      Hybrid Trap
+      Twerk
+    UK Bass
+    UK Garage
+      2-Step
+      Bassline
+      Breakstep
+      Dark Garage
+      Future Garage
+      Speed Garage
+      UK Funky
+    Wonky
+      Aquacrunk
+  Wa Euro
+    J-Euro
+
+Easy Listening
+  Cocktail Nation
+  Exotica
+  Light Music
+  Lounge
+  Space Age Pop
+
+Electronic
+
+Experimental
+  Conducted Improvisation
+  Data Sonification
+  Drone
+  Electroacoustic
+    EAI
+    Musique Concrète
+  Free Improvisation
+    EAI
+  Futurism
+  Glitch
+  Hauntology
+  Indeterminacy
+  Industrial
+    Power Electronics
+      Death Industrial
+  Microsound
+  Modern Creative
+  Musique Concrète Instrumentale
+  Noise
+    Ambient Noise Wall
+    Black Noise
+    Harsh Noise
+      Harsh Noise Wall
+    Power Electronics
+      Death Industrial
+    Power Noise
+  Plunderphonics
+  Reductionism
+    Lowercase
+    Onkyo
+  Sound Art
+  Sound Collage
+    Epic Collage
+  Sound Poetry
+  Tape Music
+  Toypop
+  Turntable Music
+
+Folk
+  Contemporary Folk
+    American Primitivism
+    Anti-Folk
+    Avant-Folk
+      Free Folk
+    Chamber Folk
+    Country Folk
+    Folk Baroque
+    Folk Pop
+      Stomp and Holler
+    Freak Folk
+    Indie Folk
+      Stomp and Holler
+    Neofolk
+      Dark Folk
+    Progressive Folk
+    Psychedelic Folk
+      Free Folk
+    Skiffle
+  Traditional Folk Music
+    American Folk Music
+      Appalachian Folk Music
+      Country Blues
+        Delta Blues
+        Hill Country Blues
+        Piedmont Blues
+      Jug Band
+      Shape Note Singing
+      Spirituals
+      Talking Blues
+    Armenian Folk Music
+    Balkan Folk Music
+      Albanian Folk Music
+      Balkan Brass Band
+      Greek Folk Music
+        Rebetiko
+    Baltic Folk Music
+      Latvian Folk Music
+      Lithuanian Folk Music
+    Candombe
+    Canzone Napoletana
+    Celtic Folk Music
+      Irish Folk Music
+        Sean-nós
+      Scottish Folk Music
+        Pipe Band
+      Welsh Folk Music
+    East Asian Folk Music
+      Amami Shimauta
+      Japanese Folk Music
+        Min'yō
+      Korean Folk Music
+        Sanjo
+    Finnic Folk Music
+      Finnish Folk Music
+    Hungarian Folk Music
+    Indigenous Australian Folk Music
+    Joropo
+    Kurdish Folk Music
+    Laïko
+      Modern Laïko
+    Mexican Folk Music
+      Son Jarocho
+    Middle Eastern Folk Music
+      Arabic Folk Music
+      Israeli Folk Music
+    Musette
+    Muzică Lăutărească
+    Neo-Medieval Folk
+    Neo-Pagan Folk
+    Pashto Folk Music
+    Portuguese Folk Music
+      Fado
+        Fado de Coimbra
+    Romani Folk Music
+    Scandinavian Folk Music
+    Sea Shanties
+    Slavic Folk Music
+      Goral Folk Music
+      Polish Folk Music
+        Folklor Miejski
+          Warsaw City Folk
+      Russian Folk Music
+      Ukrainian Folk Music
+    South Asian Folk Music
+      Kirtan
+    Turkish Folk Music
+    Vietnamese Folk Music
+    White Voice
+    Yiddish Folksong
+
+Gospel
+  Country Gospel
+    Bluegrass Gospel
+  Southern Gospel
+  Urban Contemporary Gospel
+
+Hip Hop
+  Abstract Hip Hop
+  Afro Trap
+  Afroswing
+  Bongo Flava
+  Boom Bap
+  Bounce
+  Chipmunk Soul
+  Chopped and Screwed
+  Christian Hip Hop
+  Cloud Rap
+  Comedy Rap
+  Conscious Hip Hop
+  Country Rap
+  Crunk
+  Crunkcore
+  Digicore
+  Dirty South
+  Disco Rap
+  Drumless
+  East Coast Hip Hop
+  Emo Rap
+  Experimental Hip Hop
+  French Hip Hop
+  G-Funk
+  Gangsta Rap
+  Genge
+  Hardcore Hip Hop
+    Britcore
+    Chopper
+    Horrorcore
+    Memphis Rap
+      Dungeon Rap
+      Phonk
+    Mid-School Hip Hop
+    Trap Metal
+  Hyphy
+    Jerk Rap
+  Industrial Hip Hop
+  Instrumental Hip Hop
+    Rare Phonk
+  Japanese Hip Hop
+  Jazz Rap
+  Jerk
+  Jersey Club Rap
+    Jersey Drill
+  Jigg
+  Jook
+  Latin Rap
+    Chicano Rap
+    Trap Latino
+  Lo-Fi Hip Hop
+  Lowend
+  Miami Bass
+    Atlanta Bass
+    Tamborzão
+    Techno Bass
+  Mobb Music
+  Nerdcore Hip Hop
+  Nervous Music
+  Political Hip Hop
+  Pop Rap
+    Frat Rap
+    Futuristic Swag
+    Hookah Rap
+  Ratchet Music
+  SLAB Music
+  Snap
+  Southern Hip Hop
+  Trap
+    Detroit Trap
+    Drill
+      Bop
+      Chicago Drill
+      Free Car Music
+      Jersey Drill
+      New York Drill
+        Sexy Drill
+      Philly Drill
+      Sample Drill
+      UK Drill
+    Futuristic Swag
+    New Jazz
+    No Melody
+    Plugg
+      Ambient Plugg
+      Dark Plugg
+      PluggnB
+        Asian Rock
+      Terror Plugg
+    Rage
+    Rare Phonk
+    Regalia
+    Sigilkore
+    Trap Latino
+    Trap Metal
+    Trap Soul
+    Tread
+  Turntablism
+  UK Hip Hop
+  West Coast Hip Hop
+
+Industrial
+  Power Electronics
+    Death Industrial
+
+Jazz
+  Afro-Jazz
+  Arabic Jazz
+  Avant-Garde Jazz
+    Free Funk
+    Free Jazz
+      European Free Jazz
+  Bebop
+  Big Band
+    Progressive Big Band
+  British Dance Band
+  Cape Jazz
+  Cartoon Music
+  Chamber Jazz
+  Cool Jazz
+  Dark Jazz
+  Dixieland
+  ECM Style Jazz
+  Ethio-Jazz
+  Flamenco Jazz
+  Hard Bop
+  Indo Jazz
+  Jazz Fusion
+  Jazz Manouche
+  Jazz Poetry
+  Jazz-Funk
+    Free Funk
+  Latin Jazz
+    Afro-Cuban Jazz
+    Samba-Jazz
+  Marabi
+    Mbaqanga
+  Modal Jazz
+  Post-Bop
+  Smooth Jazz
+  Soul Jazz
+  Spiritual Jazz
+  Spy Music
+  Stride
+  Swing
+    Swing Revival
+  Third Stream
+  Vocal Jazz
+  Yass
+
+Metal
+  Alternative Metal
+    Funk Metal
+    Neue Deutsche Härte
+    Nu Metal
+      Nu-Metalcore
+    Rap Metal
+  Avant-Garde Metal
+  Black Metal
+    Atmospheric Black Metal
+      Blackgaze
+    Black 'n' Roll
+    Black Noise
+    Cosmic Black Metal
+    Depressive Black Metal
+    Dissonant Black Metal
+    Hellenic Black Metal
+    Melodic Black Metal
+    Pagan Black Metal
+    Post-Black Metal
+      Blackgaze
+    Raw Black Metal
+    Symphonic Black Metal
+    War Metal
+  Death Metal
+    Blackened Death Metal
+    Brutal Death Metal
+      Slam Death Metal
+    Death 'n' Roll
+    Death-Thrash
+    Deathgrind
+    Melodic Death Metal
+    Progressive Death Metal
+    Technical Death Metal
+      Dissonant Death Metal
+  Djent
+    Thall
+  Doom Metal
+    Death Doom Metal
+    Funeral Doom Metal
+    Traditional Doom Metal
+      Epic Doom Metal
+  Drone Metal
+  Folk Metal
+    Celtic Metal
+    Mittelalter-Metal
+  Gothic Metal
+  Grindcore
+    Cybergrind
+    Deathgrind
+    Goregrind
+      Gorenoise
+      Pornogrind
+    Mincecore
+    Noisegrind
+  Groove Metal
+  Heavy Metal
+    NWOBHM
+    Speed Metal
+    US Power Metal
+  Industrial Metal
+    Cyber Metal
+    Neue Deutsche Härte
+  Kawaii Metal
+  Metalcore
+    Deathcore
+      Downtempo Deathcore
+    Mathcore
+    Melodic Metalcore
+    Nu-Metalcore
+    Progressive Metalcore
+  Neoclassical Metal
+  Pagan Metal
+  Post-Metal
+    Atmospheric Sludge Metal
+    Doomgaze
+    Post-Black Metal
+      Blackgaze
+  Power Metal
+  Progressive Metal
+  Sludge Metal
+    Atmospheric Sludge Metal
+  Southern Metal
+  Stenchcore
+  Stoner Metal
+  Symphonic Metal
+  Thrash Metal
+    Crossover Thrash
+    Death-Thrash
+    Technical Thrash Metal
+  Trance Metal
+  Viking Metal
+
+Musical Theatre & Entertainment
+  Cabaret
+  Cuplé
+  Dutch Cabaret
+  Kabarett
+  Murga
+  Music Hall
+  Operetta
+  Revue
+  Show Tunes
+  Siffleur
+  Singspiel
+  Vaudeville
+    Vaudeville Blues
+
+New Age
+  Andean New Age
+  Neoclassical New Age
+  Celtic New Age
+
+Pop
+  Adult Contemporary
+  Afrobeats
+    Afropiano
+  Alt-Pop
+  Arabic Pop
+  Art Pop
+  Balkan Pop-Folk
+    Chalga
+  Baroque Pop
+  Boy Band
+  Brill Building
+  Bubblegum Pop
+  C-Pop
+    Cantopop
+    Mandopop
+  Canción Melódica
+  City Pop
+    Neo-City Pop
+  Classical Crossover
+  Country Pop
+    Boyfriend Country
+    Bro-Country
+    Countrypolitan
+    Urban Cowboy
+  Dance-Pop
+    Bubblegum Dance
+    Disco Polo
+    Funk Melody
+    Romanian Popcorn
+    Tecnorumba
+    Township Bubblegum
+  Dangdut
+    Dangdut Koplo
+  Dansbandsmusik
+  Denpa
+  Electro Hop
+  Electropop
+  Europop
+  Flamenco Pop
+  Folk Pop
+    Stomp and Holler
+  French Pop
+  Girl Group
+  Hyperpop
+  Indie Pop
+    Bedroom Pop
+    C86
+    Chamber Pop
+    Neo-Acoustic
+    Tontipop
+    Twee Pop
+      Cuddlecore
+      Laptop Twee
+  Italo Pop
+  J-Pop
+    Akishibu-kei
+    Yakousei
+    Wa Euro
+      J-Euro
+  Jazz Pop
+  K-Pop
+  Kayōkyoku
+    Idol Kayō
+    Mood Kayō
+    Techno Kayō
+  Korean Ballad
+  Latin Pop
+    Cumbia Pop
+    Tropipop
+  Nederpop
+  New Music
+  OPM
+  P-Pop
+  Pop Raï
+  Pop Reggae
+  Pop Rock
+    Beat
+      Freakbeat
+      Group Sounds
+      Jovem Guarda
+      Merseybeat
+    Beat Rock
+    Big Music
+    Britpop
+    Jangle Pop
+      C86
+      Dolewave
+      Neo-Acoustic
+      Paisley Underground
+    Manila Sound
+    Neon Pop Punk
+    Piano Rock
+    Post-Britpop
+    Power Pop
+    Soft Rock
+      Tropical Rock
+      Yacht Rock
+    Stereo
+    Twee Pop
+      Cuddlecore
+      Laptop Twee
+    Vocal Surf
+  Pop Soul
+    Motown Sound
+  Progressive Pop
+  Psychedelic Pop
+    Toytown Pop
+  Rockaballad
+  Rumba Catalana
+  Russian Chanson
+  Schlager
+    Humppa
+    Levenslied
+  Sertanejo Romântico
+  Shibuya-kei
+    Akishibu-kei
+    Picopop
+  Sophisti-Pop
+  Soviet Estrada
+  Sunshine Pop
+  Synthpop
+    Futurepop
+    Techno Kayō
+  Teen Pop
+  Traditional Pop
+    British Dance Band
+    Mood Kayō
+    Tin Pan Alley
+  Turkish Pop
+  V-Pop
+  Yé-yé
+
+Psychedelia
+  Cosmic Country
+  Neo-Psychedelia
+    Baggy
+    Paisley Underground
+    Space Rock Revival
+  Psichedelia Occulta Italiana
+  Psychedelic Folk
+    Free Folk
+  Psychedelic Pop
+    Toytown Pop
+  Psychedelic Rock
+    Acid Rock
+    Heavy Psych
+    Raga Rock
+    Space Rock
+      Space Rock Revival
+    Xian Psych
+    Zamrock
+  Psychedelic Soul
+
+Punk
+  Art Punk
+    Egg Punk
+  Celtic Punk
+  Cowpunk
+  Emo
+    Emo-Pop
+    Emocore
+    Mall Screamo
+    Midwest Emo
+    Screamo
+      Bedroom Skramz
+      Emoviolence
+  Folk Punk
+  Hardcore
+    Easycore
+    Electronicore
+    Grindcore
+      Cybergrind
+      Deathgrind
+      Goregrind
+        Gorenoise
+        Pornogrind
+      Mincecore
+      Noisegrind
+    Hardcore Punk
+      Beatdown Hardcore
+      Burning Spirits
+      Crack Rock Steady
+      Crossover Thrash
+      Crust Punk
+        Blackened Crust
+        Neocrust
+        Stenchcore
+      D-Beat
+      Melodic Hardcore
+      Powerviolence
+      Street Punk
+      Thrashcore
+    Metalcore
+    Nintendocore
+    Noisecore
+    Post-Hardcore
+      Emocore
+      Mall Screamo
+      Screamo
+        Bedroom Skramz
+        Emoviolence
+      Swancore
+    Sass
+  Pigfuck
+  Post-Punk
+    Coldwave
+    Crank Wave
+    Dance-Punk
+    Gothic Rock
+      Deathrock
+    No Wave
+    Post-Punk Revival
+  Proto-Punk
+  Punk Blues
+  Punk Rock
+    Anarcho-Punk
+    Deathrock
+    Deutschpunk
+    Egg Punk
+    Garage Punk
+      Budget Rock
+    Glam Punk
+    Hardcore Punk
+      Beatdown Hardcore
+      Burning Spirits
+      Crack Rock Steady
+      Crossover Thrash
+      Crust Punk
+        Blackened Crust
+        Neocrust
+        Stenchcore
+      D-Beat
+      Melodic Hardcore
+      Powerviolence
+      Street Punk
+      Thrashcore
+    Horror Punk
+    Könsrock
+    Oi!
+    Pop Punk
+      Easycore
+      Neon Pop Punk
+      Seishun Punk
+    Psychobilly
+    Queercore
+    Riot Grrrl
+    Ska Punk
+      Crack Rock Steady
+      Skacore
+    Skate Punk
+    Surf Punk
+    Vikingarock
+  Synth Punk
+
+R&B
+  Acid Jazz
+  Boogie
+  Contemporary R&B
+    Alternative R&B
+      Trap Soul
+    Hip Hop Soul
+    Neo-Soul
+    New Jack Swing
+    UK Street Soul
+  Doo-Wop
+  Funk
+    Afro-Funk
+    Britfunk
+    Go-Go
+    Jazz-Funk
+      Free Funk
+    P-Funk
+    Synth Funk
+      Minneapolis Sound
+  Rhythm and Blues
+    British Rhythm & Blues
+    Twist
+    New Orleans R&B
+  Soul
+    Blue-Eyed Soul
+    Chicago Soul
+    Country Soul
+    Deep Soul
+    Latin Soul
+    Neo-Soul
+    Philly Soul
+    Pop Soul
+      Motown Sound
+    Progressive Soul
+    Psychedelic Soul
+    Smooth Soul
+    Southern Soul
+  Soul Blues
+
+Reggae
+  Dancehall
+    Digital Dancehall
+    Ragga
+    Flex Dance Music
+  Deejay
+  Dub
+  Lovers Rock
+  Pacific Reggae
+  Pop Reggae
+  Roots Reggae
+    Dub Poetry
+
+Rock
+  Acoustic Rock
+  Afro-Rock
+  Alternative Rock
+    Alternative Dance
+      Grebo
+      New Rave
+    Baggy
+    Britpop
+    Dream Pop
+    Emo-Pop
+    Geek Rock
+    Grunge
+    J-Rock
+    Jangle Pop
+      C86
+      Dolewave
+      Neo-Acoustic
+      Paisley Underground
+    Mall Screamo
+    Post-Britpop
+    Post-Grunge
+    Shoegaze
+  Anatolian Rock
+  AOR
+  Art Rock
+  Bard Rock
+  Blues Rock
+    Boogie Rock
+  British Rhythm & Blues
+  Christian Rock
+  Comedy Rock
+  Country Rock
+    Cosmic Country
+  Dark Cabaret
+  Experimental Rock
+    Avant-Prog
+      Brutal Prog
+      Zeuhl
+    No Wave
+  Folk Rock
+    British Folk Rock
+    Celtic Rock
+    Mittelalter-Rock
+    Nordic Folk Rock
+    Phleng Phuea Chiwit
+    Rock Rural
+  Funk Rock
+  Garage Rock
+    Frat Rock
+    Freakbeat
+    Garage Punk
+      Budget Rock
+    Garage Rock Revival
+  Glam Rock
+    Glam Punk
+  Hard Rock
+    Glam Metal
+    Occult Rock
+    Stoner Rock
+  Heartland Rock
+  Indie Rock
+    C86
+    Dolewave
+    Dunedin Sound
+    Garage Rock Revival
+    Indie Surf
+    Math Pop
+    Midwest Emo
+    New Rave
+    Noise Pop
+    Post-Punk Revival
+    Slacker Rock
+      Shitgaze
+    Slowcore
+    Twee Pop
+      Cuddlecore
+      Laptop Twee
+  Industrial Rock
+  Jam Band
+    Jamgrass
+    Livetronica
+  Jazz-Rock
+  Krautrock
+  Latin Rock
+  Manguebeat
+  Math Rock
+    Math Pop
+  Metal
+  New Wave
+    2 Tone
+    Beat Rock
+    Neue Deutsche Welle
+  Noise Rock
+    Pigfuck
+    Shitgaze
+  Pop Rock
+  Post-Rock
+  Progressive Rock
+    Avant-Prog
+      Brutal Prog
+      Zeuhl
+    Canterbury Scene
+    Neo-Prog
+    Symphonic Prog
+  Psychedelic Rock
+    Acid Rock
+    Heavy Psych
+    Raga Rock
+    Space Rock
+      Space Rock Revival
+    Xian Psych
+    Zamrock
+  Pub Rock
+  Punk
+  Rap Rock
+    Rap Metal
+  Reggae Rock
+  Rock & Roll
+    Indorock
+    Rockaballad
+    Rockabilly
+      Psychobilly
+    Twist
+  Rock Andaluz
+  Rock Opera
+  Roots Rock
+    Swamp Rock
+    Tex-Mex
+  Southern Rock
+    Red Dirt
+  Surf Rock
+    Eleki
+    Rautalanka
+  Symphonic Rock
+  Visual Kei
+  Zolo
+
+Singer-Songwriter
+  Avtorskaya Pesnya
+  Canzone d'Autore
+  Chanson à Texte
+  Euskal Kantagintza Berria
+  Kleinkunst
+  Liedermacher
+  Música de Intervenção
+  Nova Cançó
+  Poezja Śpiewana
+  Trova
+    Nueva Trova
+
+Ska
+  2 Tone
+  Jamaican Ska
+  New Tone
+  Rocksteady
+  Third Wave Ska
+    Ska Punk
+      Crack Rock Steady
+      Skacore
+
+Spoken Word
