@@ -100,7 +100,9 @@ favourite song is asked on Submit, from the scores on screen, before anything is
 reply is the final score: the album isn't refetched (its query is marked stale for the album page). Tap skips to the end; Reduce Motion shows it still.
 **Continue** starts a cover flight keyed `thread:<albumId>`, replaces the screen with the album page
 and pushes the record's thread, whose top-bar cover catches it (squash, spring, green ring, buzz)
-and opens the room around it. `CoverFlightHost` is mounted once in `app/_layout.tsx`. The flight
+and opens the room around it. From Continue the rating screen draws only its page under the reveal
+(`leaving`), so the review step never shows through as the modal fades; the thread shows
+`ThreadSkeleton` (sort chips and posts, pulsing) until it loads. `CoverFlightHost` is mounted once in `app/_layout.tsx`. The flight
 store also supports a library destination (`useFlightScroll`, unused): a grid FlatList's
 `scrollToIndex` takes a **row** index.
 

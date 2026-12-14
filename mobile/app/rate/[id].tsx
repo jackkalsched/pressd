@@ -211,6 +211,10 @@ export default function RatingScreen() {
   // the rating is submitted (score null until it lands), its facts filled in as
   // each request answers.
   const [revealing, setRevealing] = useState(false)
+  // Set by Continue: from then on the screen draws only the page under the
+  // reveal, so as the reveal's modal fades and the stack moves on to the
+  // discussion, the review step never shows through (Jack's request).
+  const [leaving, setLeaving] = useState(false)
   const revealingRef = useRef(false)
   const [revealScore, setRevealScore] = useState<number | null>(null)
   const [revealFacts, setRevealFacts] = useState<RevealFacts>({})
@@ -489,6 +493,7 @@ export default function RatingScreen() {
   // which opens around it; back from there is the album page.
   const finishReveal = (cover: Rect | null) => {
     if (!album) return
+    setLeaving(true)
     const flightKey = `thread:${albumId}`
     if (cover) startFlight({ key: flightKey, artUrl: album.albumArtUrl ?? null, from: cover })
     queryClient.invalidateQueries({ queryKey: PEOPLE_SHEET_KEY })
@@ -733,8 +738,8 @@ export default function RatingScreen() {
           wall={wall}
         />
       )}
-      <AlbumBackdrop albumArtUrl={album.albumArtUrl} album={album.albumName} artist={album.artist} subtle />
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      {!leaving && <AlbumBackdrop albumArtUrl={album.albumArtUrl} album={album.albumName} artist={album.artist} subtle />}
+      {!leaving && <SafeAreaView style={styles.screen} edges={['top']}>
         {/* Header: album identity + save draft */}
         <View style={styles.topBar}>
           <Pressable onPress={() => router.back()} hitSlop={10}>
@@ -1021,7 +1026,7 @@ export default function RatingScreen() {
           onPick={jumpTo}
           onClose={() => setListOpen(false)}
         />
-      </SafeAreaView>
+      </SafeAreaView>}
     </View>
   )
 }

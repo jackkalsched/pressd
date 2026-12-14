@@ -4,7 +4,7 @@
 // same thing (you finished it), so a locked thread shows the lock instead of
 // its contents. .claude/rules/threads-reviews-likes.md
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { Animated, DynamicColorIOS, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type View as RNView } from 'react-native'
+import { AccessibilityInfo, Animated, DynamicColorIOS, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type View as RNView } from 'react-native'
 import VinylSpinner from '../../components/VinylSpinner'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
@@ -229,7 +229,7 @@ export default function ThreadScreen() {
 
         <Animated.View style={{ flex: 1, opacity: room }}>
         {metaLoading ? (
-          <View style={styles.center}><VinylSpinner size={64} /></View>
+          <ThreadSkeleton withSorts />
         ) : locked ? (
           <LockedRoom subject={ref} reason={meta?.lockedReason ?? null} scrollRef={scrollRef} />
         ) : (
@@ -274,7 +274,7 @@ export default function ThreadScreen() {
               </View>
 
               {postsLoading && threadId ? (
-                <VinylSpinner size={48} style={{ marginTop: spacing.xl }} />
+                <ThreadSkeleton />
               ) : posts.length === 0 ? (
                 <Text style={styles.empty}>
                   Nobody has said anything yet. Be the first.
@@ -358,6 +358,63 @@ export default function ThreadScreen() {
         </Animated.View>
       </SafeAreaView>
     </View>
+  )
+}
+
+// The room while it loads (Jack's request, December 2026): the shape of the
+// sort chips and a few posts, pulsing, rather than a spinner, so arriving from
+// the rating reveal lands in something that already looks like the discussion.
+// Still under Reduce Motion.
+function ThreadSkeleton({ withSorts = false }: { withSorts?: boolean }) {
+  const tc = useColors()
+  const [pulse] = useState(() => new Animated.Value(0.55))
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (reduce) return
+      loop = Animated.loop(Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.55, duration: 700, useNativeDriver: true }),
+      ]))
+      loop.start()
+    }).catch(() => {})
+    return () => loop?.stop()
+  }, [pulse])
+  const bar = (width: number | `${number}%`, height = 12) => (
+    <View style={[styles.skelBar, { width, height, backgroundColor: tc.inset }]} />
+  )
+  return (
+    <Animated.View
+      style={{ opacity: pulse }}
+      accessibilityLabel="Loading the discussion"
+      accessible
+    >
+      {withSorts && (
+        <View style={styles.sortRow}>
+          <View style={styles.sortChips}>
+            {[64, 74, 66].map((w, i) => (
+              <View key={i} style={[styles.skelBar, { width: w, height: 30, borderRadius: radii.pill, backgroundColor: tc.inset }]} />
+            ))}
+          </View>
+        </View>
+      )}
+      <View style={withSorts ? styles.list : undefined}>
+        {[0.92, 0.7, 0.84, 0.6].map((w, i) => (
+          <View key={i} style={[styles.post, { borderBottomColor: tc.border }]}>
+            <View style={styles.skelHead}>
+              <View style={[styles.skelAvatar, { backgroundColor: tc.inset }]} />
+              {bar(96)}
+              <View style={{ flex: 1 }} />
+              {bar(34, 18)}
+            </View>
+            <View style={styles.skelLines}>
+              {bar('100%')}
+              {bar(`${Math.round(w * 100)}%`)}
+            </View>
+          </View>
+        ))}
+      </View>
+    </Animated.View>
   )
 }
 
@@ -946,6 +1003,10 @@ function PostRow({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   screen: { flex: 1 },
+  skelBar: { borderRadius: 6 },
+  skelHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  skelAvatar: { width: 32, height: 32, borderRadius: 16 },
+  skelLines: { gap: 8, marginTop: spacing.md, marginLeft: 32 + spacing.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
 
   topBar: {
