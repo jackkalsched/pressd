@@ -1,4 +1,4 @@
-from backend.reactions import REACTIONS, reaction_states
+from backend.reactions import REACTIONS, is_emoji, reaction_states
 
 
 class _Rows:
@@ -34,3 +34,15 @@ def test_no_posts_no_query():
 
 def test_palette_has_no_repeats():
     assert len(REACTIONS) == len(set(REACTIONS)) >= 12
+
+
+def test_any_single_emoji_passes():
+    for e in [*REACTIONS, "🦆", "❤️", "♥", "👍🏽", "❤️‍🔥", "🏳️‍🌈", "🧑🏽‍💻", "👨‍👩‍👧‍👦", "🇯🇵", "1️⃣", "#⃣",
+              "🏴\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F", "👩🏻‍❤️‍💋‍👨🏼"]:
+        assert is_emoji(e), e
+
+
+def test_text_and_runs_refused():
+    for s in ["", "a", "lol", "1", "🔥🔥", "🔥 ", " 🔥", "🔥a", "🇯", "\u200d", "\ufe0f", "🏽",
+              "<b>", "👨‍👩‍👧‍👦" * 3]:
+        assert not is_emoji(s), s

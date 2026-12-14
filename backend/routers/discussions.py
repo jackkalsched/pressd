@@ -30,7 +30,7 @@ from sqlmodel import Session, select
 from ..database import get_session
 from ..deps import authorize_thread, current_user, public_user, thread_access
 from ..models import Album, Post, PostLike, PostReaction, PostReport, PressUser, Song, Thread
-from ..reactions import REACTIONS, reaction_states
+from ..reactions import is_emoji, reaction_states
 from ..threads import _recount, display_for, get_or_create_thread, thread_summary
 from ..push import send_push, tokens_for_user
 from ..trackkeys import subject_key_album
@@ -733,7 +733,7 @@ def react_to_post(
     the feed's like does: you were shown the review, you didn't walk into the
     room. A reply is only ever seen inside the room, so it keeps the gate.
     """
-    if payload.emoji not in REACTIONS:
+    if not is_emoji(payload.emoji):
         raise HTTPException(400, "Not a reaction")
     post = session.get(Post, post_id)
     if not post or post.deleted_at:

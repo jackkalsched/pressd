@@ -349,10 +349,29 @@ export interface DiscussionPost {
 /** One emoji on a post: how many gave it, and whether you did. */
 export interface Reaction { emoji: string; count: number; mine: boolean }
 
-/** The emojis a post can take, in the picker's order. Restates the server's
- *  palette (backend/reactions.py `REACTIONS`), which refuses any other: change
- *  both. */
+/** The quick palette the reaction picker leads with; any other emoji is a
+ *  "+" away. Restates backend/reactions.py `REACTIONS`: change both. */
 export const REACTIONS = ['🔥', '😂', '😭', '🤯', '💯', '👀', '😍', '🥲', '🙌', '🤔', '😤', '🎧'] as const
+
+// One emoji's shape, restating backend/reactions.py `_EMOJI` (the server's
+// gate): change both. Code-point ranges rather than \p{…} so Hermes needs no
+// Unicode property tables.
+const PIC =
+  '[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u2199\u21a9\u21aa\u231a-\u23ff\u24c2\u25aa-\u25fe' +
+  '\u2600-\u27bf\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299' +
+  '\u{1F000}-\u{1F1E5}\u{1F200}-\u{1F3FA}\u{1F400}-\u{1FAFF}]'
+const ELEM = `${PIC}[\u{1F3FB}-\u{1F3FF}]?\uFE0F?`
+const EMOJI = new RegExp(
+  '[\u{1F1E6}-\u{1F1FF}]{2}|[0-9#*]\uFE0F?\u20E3|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}' +
+    `|${ELEM}(?:\u200D${ELEM})*`,
+  'u',
+)
+
+/** The first emoji in what was typed (the keyboard's "+" in the reaction
+ *  picker), or null when there is none. */
+export function firstEmoji(text: string): string | null {
+  return EMOJI.exec(text)?.[0] ?? null
+}
 
 /** The thread plus whether this viewer has earned it. `threadId` is null until
  *  someone posts — threads are created lazily. */

@@ -157,10 +157,15 @@ is these copy comments (`fetchComments` / `postComment`), not a thread.
 - **Emoji reactions** sit beside the heart on every post and reply in a thread and on every review
   with a post in the feeds (For You, Social, web's Reviews tab), on both platforms (`ReactionBar`
   in each app). The heart stays the like and the up-vote; a reaction orders and counts nothing else.
-  A fixed palette of 12 (`backend/reactions.py` `REACTIONS`, restated in `shared/src/types.ts`:
-  change both); one `postreaction` row per person, post and emoji, so one person may give several,
+  Any single emoji (Jack, December 2026): the picker leads with a quick palette of 12
+  (`backend/reactions.py` `REACTIONS`, restated in `shared/src/types.ts`: change both) and ends in
+  a "+" that turns the pill into a field; the first emoji typed is given (`firstEmoji` in
+  `shared/src/types.ts`). On iPhone that's the system keyboard (RN can't open iOS's emoji keyboard
+  directly, so it's the globe key), on web the OS emoji picker or a paste. The server's gate is
+  `is_emoji` (one emoji by shape, ≤16 code points, never text); `firstEmoji` restates its pattern:
+  change both. One `postreaction` row per person, post and emoji, so one person may give several,
   and giving one again takes it back. `POST /posts/{id}/react` toggles and answers the post's
-  chips (`reaction_states`: most given first, the palette breaking ties); every post payload and
+  chips (`reaction_states`: most given first, the palette then the emoji breaking ties); every post payload and
   `like_states` carry them as `reactions`. A review skips the thread gate there (it's reacted to
   from the feeds, as it's liked); a reply keeps it; a blocked author's post is a 404. Chips move
   optimistically and roll back on failure; the feeds show the first few and fold the rest into "+N".
