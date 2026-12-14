@@ -19,14 +19,16 @@ export function parseScore(text: string): number | null {
   return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null
 }
 
-/** A key pressed on a score: digits, one point, one decimal, never past 10. */
+/** A key pressed on a score: digits, one point, one decimal, never past 10. A
+ *  digit that can't extend the score (it already has its decimal, or would pass
+ *  10) starts a new one, so 5.6 then 4 reads 4 without deleting first. */
 export function typeKey(text: string, key: string): string {
   if (key === 'del') return text.slice(0, -1)
   if (key === '.') return text.includes('.') ? text : (text || '0') + '.'
-  if (text.includes('.') && text.split('.')[1].length >= 1) return text // one decimal, like every song score
+  if (text.includes('.') && text.split('.')[1].length >= 1) return key // one decimal, like every song score
   if (text === '0') return key // "07" is just 7
   const next = text + key
-  return Number.parseFloat(next) > 10 ? text : next
+  return Number.parseFloat(next) > 10 ? key : next
 }
 
 export function useReduceMotion(): boolean {
@@ -124,7 +126,7 @@ export function ScoreReadout({ text }: { text: string }) {
  *  knob (ringed in the score's colour), ticks at each whole number and 0, 2 … 10
  *  beneath. Dragging or
  *  tapping sets the score in tenths (a tick per step); typing moves it too. */
-export function ScoreRamp({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
+export function ScoreRamp({ value, onChange, marks = true }: { value: number | null; onChange: (v: number) => void; marks?: boolean }) {
   const tc = useColors()
   const sc = useScoreColor()
   const [w, setW] = useState(0)
@@ -190,16 +192,21 @@ export function ScoreRamp({ value, onChange }: { value: number | null; onChange:
           />
         )}
       </View>
-      <View style={styles.ticks} pointerEvents="none">
-        {w > 0 && Array.from({ length: 11 }, (_, i) => (
-          <View key={i} style={[styles.tick, { left: centre(i) - 0.5, height: i % 2 ? 4 : 7, backgroundColor: tc.inkTertiary }]} />
-        ))}
-      </View>
-      <View style={styles.rampNums} pointerEvents="none">
-        {w > 0 && [0, 2, 4, 6, 8, 10].map((i) => (
-          <Text key={i} style={[styles.rampNum, { left: centre(i) - 10 }]}>{i}</Text>
-        ))}
-      </View>
+      {/* Ticks and numbers, off where several ramps share a screen and room is short. */}
+      {marks && (
+        <>
+          <View style={styles.ticks} pointerEvents="none">
+            {w > 0 && Array.from({ length: 11 }, (_, i) => (
+              <View key={i} style={[styles.tick, { left: centre(i) - 0.5, height: i % 2 ? 4 : 7, backgroundColor: tc.inkTertiary }]} />
+            ))}
+          </View>
+          <View style={styles.rampNums} pointerEvents="none">
+            {w > 0 && [0, 2, 4, 6, 8, 10].map((i) => (
+              <Text key={i} style={[styles.rampNum, { left: centre(i) - 10 }]}>{i}</Text>
+            ))}
+          </View>
+        </>
+      )}
     </View>
   )
 }

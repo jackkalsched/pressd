@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -60,7 +61,7 @@ import CoverImage from '../../components/CoverImage'
 import { useDeleteAlbum } from '../../lib/useDeleteAlbum'
 import { useTracklistFill } from '../../lib/useTracklistFill'
 import { useRecalibrationMessage } from '@pressd/shared/hooks/useRecalibration'
-import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, pageAlpha, scoreColor } from '../../theme/tokens'
+import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, useScoreColor, pageAlpha, scoreColor } from '../../theme/tokens'
 import {
   CheckButton, KeyCatcher, Keypad, ListenButton, ScoreRamp, ScoreReadout, SlidingTrack, StreamLinks,
   makeSlider, parseScore, typeKey, useReduceMotion,
@@ -183,6 +184,8 @@ export default function RatingScreen() {
   const [factorText, setFactorText] = useState<Record<string, string>>({
     theme: '', replay: '', production: '', distinctness: '',
   })
+  // The album step shows all four factors at once; fAt is the one the keypad types into.
+  const [fAt, setFAt] = useState(0)
   const [listOpen, setListOpen] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [shareAlbum, setShareAlbum] = useState<Album | null>(null)
@@ -338,6 +341,23 @@ export default function RatingScreen() {
     setListOpen(false)
     if (phase !== 'tracks') { setPhase('tracks'); setIdx(i); return }
     if (i !== idx) slider.go(i > idx ? 1 : -1, () => setIdx(i))
+  }
+
+  const fScores = FACTORS.map(({ key }) => factorVals[key])
+  const setFactor = (i: number, t: string) => setFactorText((prev) => ({ ...prev, [FACTORS[i].key]: t }))
+  const keyFactor = (k: string) => setFactor(fAt, typeKey(factorText[FACTORS[fAt].key], k))
+
+  function pickFactor(i: number) {
+    if (i === fAt) return
+    haptics.selection()
+    setFAt(i)
+  }
+
+  // Return moves down a row; on the last, with all four set, it goes on to the review.
+  function enterFactor() {
+    if (fScores[fAt] === null) return
+    if (fAt < FACTORS.length - 1) setFAt(fAt + 1)
+    else if (factorsComplete) setPhase('review')
   }
 
   const persist = async (status: 'rated' | 'listening', topSongId?: number): Promise<Album | undefined> => {
@@ -712,7 +732,9 @@ export default function RatingScreen() {
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.topAlbum} numberOfLines={1}>{album.albumName}</Text>
-            <Text style={styles.topArtist} numberOfLines={1}>{album.artist}</Text>
+            <Text style={styles.topArtist} numberOfLines={1}>
+              {album.artist}{phase === 'factors' && !isEP && album.year ? ` · ${album.year}` : ''}
+            </Text>
           </View>
           {/* Saves and leaves; autosave already keeps the work between taps. */}
           <Pressable onPress={() => saveDraft.mutate()} disabled={busy} hitSlop={10} accessibilityLabel="Save draft and exit">
@@ -720,13 +742,15 @@ export default function RatingScreen() {
           </Pressable>
         </View>
 
-        {/* Progress */}
+        {/* The album step needs no progress bar: its four factors are all on screen. */}
+        {!(phase === 'factors' && !isEP) && (
         <View style={styles.progressRow}>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${(done / Math.max(1, sortedSongs.length)) * 100}%` }]} />
           </View>
           <Text style={styles.progressText}>{done} / {sortedSongs.length}</Text>
         </View>
+        )}
         {phase === 'tracks' && song ? (
           <Text style={styles.upNext} numberOfLines={1}>
             Up next · {nextIdx !== -1 ? sortedSongs[nextIdx].title : 'the album'}
@@ -758,49 +782,66 @@ export default function RatingScreen() {
               <KeyCatcher onKey={keyTrack} onEnter={onNext} />
             </View>
           </>
+        ) : phase === 'factors' && !isEP ? (
+          <>
+            <View style={styles.factorRows}>
+              {FACTORS.map((f, i) => (
+                <FactorRow
+                  key={f.key}
+                  label={f.label}
+                  desc={f.desc}
+                  value={fScores[i]}
+                  on={i === fAt}
+                  onPick={() => pickFactor(i)}
+                  onSlide={(v) => { setFAt(i); setFactor(i, v === 10 ? '10' : v.toFixed(1)) }}
+                />
+              ))}
+            </View>
+            <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom - 6, spacing.sm) }]}>
+              <View style={styles.actions}>
+                <Pressable
+                  style={[styles.iconBtn, { borderColor: tc.border }]}
+                  onPress={() => { haptics.light(); setPhase('tracks'); setIdx(sortedSongs.length - 1) }}
+                  accessibilityLabel="Back to the tracks"
+                >
+                  <ChevronLeft size={22} color={tc.inkSecondary} />
+                </Pressable>
+                {/* Lights up once all four are set, in the projected final's colour. */}
+                <CheckButton score={factorsComplete ? (previewScore ?? runningAvg) : null} onCheck={() => setPhase('review')} />
+              </View>
+              <Keypad onKey={keyFactor} />
+              <KeyCatcher onKey={keyFactor} onEnter={enterFactor} />
+            </View>
+          </>
         ) : (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {phase === 'factors' ? (
             /* Factors */
             <>
-              <Text style={styles.trackEyebrow}>{isEP ? 'FINISH' : 'THE ALBUM'}</Text>
-              <Text style={styles.trackTitle}>{album.albumName}</Text>
-              <Text style={styles.trackMeta}>
-                {withScores.length} track{withScores.length === 1 ? '' : 's'} scored · avg{' '}
-                {runningAvg != null ? runningAvg.toFixed(2) : '—'}
-              </Text>
+              {isEP ? (
+                <>
+                  <Text style={styles.trackEyebrow}>FINISH</Text>
+                  <Text style={styles.trackTitle}>{album.albumName}</Text>
+                  <Text style={styles.trackMeta}>
+                    {withScores.length} track{withScores.length === 1 ? '' : 's'} scored · avg{' '}
+                    {runningAvg != null ? runningAvg.toFixed(2) : '—'}
+                  </Text>
+                </>
+              ) : null}
 
               {!songsComplete && (
                 <Text style={styles.warn}>Every track needs a score or a skip before you can submit.</Text>
               )}
 
-              {/* An EP scores as its song mean and never reads these, so it
-                  gets the finish screen without them rather than four inputs
-                  that change nothing. */}
-              {!isEP && FACTORS.map(({ key, label, desc }) => (
-                <View key={key} style={[styles.factorRow, { borderColor: tc.border }]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.factorLabel}>{label}</Text>
-                    <Text style={styles.factorDesc}>{desc}</Text>
-                  </View>
-                  <TextInput
-                    style={[styles.factorInput, { borderColor: tc.border }]}
-                    value={factorText[key]}
-                    onChangeText={(t) => setFactorText((prev) => ({ ...prev, [key]: cleanScoreText(t) }))}
-                    keyboardType="decimal-pad"
-                    placeholder="—"
-                    placeholderTextColor={tc.inkMuted}
-                    maxLength={4}
-                  />
-                </View>
-              ))}
-
+              {/* Only an EP lands here: it scores as its song mean and never reads
+                  the factors, so it gets this finish screen without them. */}
               {previewScore !== null && (
                 <View style={styles.previewBlock}>
                   <Text style={[styles.previewScore, { color: colors.green }]} numberOfLines={1} maxFontSizeMultiplier={NUM_SCALE_CAP}>{previewScore.toFixed(2)}</Text>
                   <Text style={styles.previewLabel}>PROJECTED FINAL</Text>
                 </View>
               )}
+
 
               {error && <Text style={styles.error}>{error}</Text>}
 
@@ -815,7 +856,7 @@ export default function RatingScreen() {
                 </Text>
               </Pressable>
 
-              <Pressable style={styles.backToTracks} onPress={() => { setPhase('tracks'); setIdx(0) }}>
+              <Pressable style={styles.backToTracks} onPress={() => { setPhase('tracks'); setIdx(sortedSongs.length - 1) }}>
                 <Text style={styles.backToTracksText}>Back to tracks</Text>
               </Pressable>
             </>
@@ -841,12 +882,16 @@ export default function RatingScreen() {
                 textAlignVertical="top"
               />
 
+              {/* The last factor leads here even with a track still open. */}
+              {!songsComplete && (
+                <Text style={styles.warn}>Every track needs a score or a skip before you can submit.</Text>
+              )}
               {error && <Text style={styles.error}>{error}</Text>}
 
               <Pressable
-                style={[styles.submit, busy && styles.submitOff]}
+                style={[styles.submit, (!canSubmit || busy) && styles.submitOff]}
                 onPress={startSubmit}
-                disabled={busy}
+                disabled={!canSubmit || busy}
               >
                 {submit.isPending ? (
                   <VinylSpinner color="#fff" />
@@ -997,6 +1042,54 @@ function TrackSheet({
   )
 }
 
+// A soft glow of the page colour behind small text, lifting it off the blurred
+// cover wherever the cover runs dark or busy.
+const HALO = { textShadowColor: pageAlpha(0.95), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 }
+
+/** A factor on the album step: its name and line, its value, and a slider of
+ *  its own (no ticks or numbers, for room). The one the keypad types into has a
+ *  stroke round its value that fades in and out; tapping a row or dragging its
+ *  slider selects it. */
+function FactorRow({ label, desc, value, on, onPick, onSlide }: {
+  label: string; desc: string; value: number | null; on: boolean; onPick: () => void; onSlide: (v: number) => void
+}) {
+  const tc = useColors()
+  const sc = useScoreColor()
+  return (
+    <Pressable onPress={onPick} accessibilityLabel={`${label}${value != null ? ` ${value.toFixed(1)}` : ''}`} style={styles.factorRow}>
+      <View style={styles.factorHead}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.factorLabel} numberOfLines={1}>{label}</Text>
+          <Text style={styles.factorDesc} numberOfLines={1}>{desc}</Text>
+        </View>
+        <View style={styles.factorValueBox}>
+          {on && <Pulse color={value != null ? sc(value) : tc.ink} />}
+          <Text style={[styles.factorValue, { color: value != null ? sc(value) : tc.inkMuted, opacity: value != null ? 1 : 0.5 }]}>
+            {value != null ? value.toFixed(1) : '0.0'}
+          </Text>
+        </View>
+      </View>
+      <ScoreRamp value={value} onChange={onSlide} marks={false} />
+    </Pressable>
+  )
+}
+
+/** The current factor's stroke: fades in and out, held steady under Reduce Motion. */
+function Pulse({ color }: { color: string }) {
+  const reduce = useReduceMotion()
+  const [o] = useState(() => new Animated.Value(1))
+  useEffect(() => {
+    if (reduce) { o.setValue(1); return }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(o, { toValue: 0.15, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(o, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]))
+    loop.start()
+    return () => loop.stop()
+  }, [o, reduce])
+  return <Animated.View pointerEvents="none" style={[styles.pulse, { borderColor: color, opacity: o }]} />
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   screen: { flex: 1, backgroundColor: 'transparent' },
@@ -1032,7 +1125,7 @@ const styles = StyleSheet.create({
   artFallback: { backgroundColor: colors.inset, alignItems: 'center', justifyContent: 'center' },
   artInitial: { fontFamily: fonts.display, fontSize: 18, color: colors.inkMuted },
   topAlbum: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
-  topArtist: { fontFamily: fonts.body, fontSize: 12.5, color: colors.inkTertiary, marginTop: 1 },
+  topArtist: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.ink, opacity: 0.78, marginTop: 1, ...HALO },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, marginTop: 2 },
   progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.inset, overflow: 'hidden' },
@@ -1085,26 +1178,14 @@ const styles = StyleSheet.create({
 
   warn: { fontFamily: fonts.body, fontSize: 13, color: colors.danger, textAlign: 'center', marginTop: spacing.md },
 
-  factorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  factorLabel: { fontFamily: fonts.bodySemiBold, fontSize: 15, color: colors.ink },
-  factorDesc: { fontFamily: fonts.body, fontSize: 12, color: colors.inkTertiary, marginTop: 2 },
-  factorInput: {
-    width: 72,
-    textAlign: 'center',
-    fontFamily: fonts.display,
-    fontSize: 26,
-    color: colors.ink,
-    paddingVertical: 4,
-    backgroundColor: colors.raised,
-    borderRadius: radii.md,
-    borderWidth: 1,
-  },
+  factorRows: { flex: 1, justifyContent: 'space-evenly', paddingHorizontal: spacing.sm },
+  factorRow: { paddingHorizontal: spacing.sm, paddingTop: 6, paddingBottom: 4 },
+  factorHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: 4 },
+  factorLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  factorDesc: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.ink, opacity: 0.7, marginTop: 1, ...HALO },
+  factorValueBox: { paddingHorizontal: 8, paddingVertical: 1, minWidth: 64, alignItems: 'center' },
+  factorValue: { fontFamily: fonts.display, fontSize: 28 },
+  pulse: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: 1.5, borderRadius: 10 },
 
   previewBlock: { alignItems: 'center', marginTop: spacing.xl },
   previewScore: { fontFamily: fonts.display, fontSize: 52, lineHeight: 58 },

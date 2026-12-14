@@ -93,7 +93,8 @@ the time left; greyed when there's no clip; stops when the track leaves), Spotif
 links (outlined 26pt marks with 44pt tap areas; a search by title and artist, universal links), and
 the score typed on an in-app keypad (`Keypad`, 60pt keys whose outer bottom corners follow the
 screen, lifted clear of the home indicator; the system keyboard never shows; a hardware keyboard
-types through the hidden `KeyCatcher`, Return moves on). An empty score is a ghosted `0.0`, centred
+types through the hidden `KeyCatcher`, Return moves on; a digit that can't extend the score, one
+that already has its decimal or would pass 10, starts a new one, so 5.6 then 4 reads 4: `typeKey`). An empty score is a ghosted `0.0`, centred
 above the slider (`ScoreRamp`): a slim track uncovering the red-to-green scale up to a knob ringed
 in the score's colour, ticks at each whole number and 0, 2 … 10 beneath; dragged or tapped it sets
 the score in tenths with a tick per step. **The screen has no edge swipe back** (`_layout.tsx`
@@ -105,8 +106,18 @@ score's colour; pressed it squashes, sends sound waves from its ends, a ring and
 other way) with a motion-blur trail of fading copies (`SlidingTrack`; no blur library). Skip moves
 straight on, no mark. No running average on the screen (Jack's decision): it's a line at the top of
 the track sheet, beside every track's score and Delete album. The cloud icon is Save draft and
-exit; autosave runs regardless. Reduce Motion drops the slide, burst and pops. The album factors
-and review keep the system keyboard.
+exit; autosave runs regardless. Reduce Motion drops the slide, burst and pops.
+
+**The album step** (an album, not an EP; Jack's design): all four factors on one screen in place of
+the progress bar, the header reading "artist · year". Each is a row (`FactorRow`) of its name and
+line, its value in the score's colour (a faint 0.0 when empty) and its own slider without ticks or
+numbers (`ScoreRamp` `marks={false}`, for room). The keypad types into the current row, marked by a
+stroke round its value that fades in and out (`Pulse`; steady under Reduce Motion); tapping a row or
+dragging its slider selects it, Return moves down. Below: back (to the last track) and the check,
+lit once all four are set in the projected final's colour, which goes straight to the review (no
+summary page). The review shows the projected final in its meta line and holds Submit until every
+track is scored or skipped. Small text over the cover takes `HALO`, a glow of the page colour. An
+EP's finish screen and the review keep the system keyboard.
 
 ## The rating reveal (`components/RatingReveal.tsx`, `components/CoverFlight.tsx`, `lib/coverFlight.ts`)
 
