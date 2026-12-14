@@ -1,6 +1,8 @@
 // Rating flow — one song at a time. Each track gets its own screen: title,
-// runtime, a typed score, and Next / Skip. A list button opens every track
-// you've already scored so you can jump back and change one. After the last
+// runtime, Spotify / Apple Music links, the score typed on an in-app keypad,
+// and back / Skip / the check that finishes it (components/SongScorer). A list
+// button opens every track you've already scored so you can jump back and
+// change one, with the running average and Delete album. After the last
 // track the four album factors are rated (skipped for EPs), then submitting
 // writes everything. A first pass ends in the reveal (components/RatingReveal):
 // the score counting up and where it lands, while it settles, then the cover
@@ -9,9 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
-  Dimensions,
   Modal,
-  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,10 +25,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
 import * as haptics from '../../lib/haptics'
-import { ArrowLeft, ArrowRight, Check, ListMusic, Trash2, X } from 'lucide-react-native'
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, CloudUpload, ListMusic, Trash2, X } from 'lucide-react-native'
 import {
   fetchAlbum,
-  fetchAlbums,
   batchRateSongs,
   publishThoughts,
   updateAlbum,
@@ -42,13 +41,10 @@ import {
 } from '../../lib/api'
 import {
   computeAlbumScore,
-  BANG_THRESHOLD,
-  SKIP_THRESHOLD,
   EP_MAX_TRACKS,
   SINGLE_MAX_TRACKS,
   isUnreleased,
   tiedTopSongs,
-  libraryPercentileLabel,
   type Album,
   type Song,
 } from '@pressd/shared/types'
@@ -65,6 +61,10 @@ import { useDeleteAlbum } from '../../lib/useDeleteAlbum'
 import { useTracklistFill } from '../../lib/useTracklistFill'
 import { useRecalibrationMessage } from '@pressd/shared/hooks/useRecalibration'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, pageAlpha, scoreColor } from '../../theme/tokens'
+import {
+  CheckButton, KeyCatcher, Keypad, ListenButton, ScoreRamp, ScoreReadout, SlidingTrack, StreamLinks,
+  makeSlider, parseScore, typeKey, useReduceMotion,
+} from '../../components/SongScorer'
 
 const DANGER = '#b91c1c'
 
@@ -108,19 +108,6 @@ const FACTORS = [
 // Long enough that typing "8.5" is one write rather than three, short enough
 // that putting the phone down mid-album has already saved.
 const AUTOSAVE_DELAY_MS = 1200
-
-// How far a horizontal drag has to travel before it counts as moving a track.
-// Generous, because the gesture shares a screen with a vertical scroll and a
-// text field, and an accidental advance costs a track you meant to sit with.
-const SWIPE_MIN = 64
-const SCREEN_W = Dimensions.get('window').width
-
-function parseScore(text: string): number | null {
-  if (!text.trim()) return null
-  const n = Number.parseFloat(text)
-  if (!Number.isFinite(n)) return null
-  return Math.max(0, Math.min(10, n))
-}
 
 /** Keep only digits and a single decimal point, capped at 10. */
 function cleanScoreText(text: string): string {
@@ -170,13 +157,6 @@ export default function RatingScreen() {
     queryFn: () => fetchFactorWeights(userId),
     enabled: userId > 0,
     staleTime: 5 * 60_000,
-  })
-  // Already-rated albums, for the "on pace for a top-N album" read-out. Shared
-  // cache with Profile/Social, so this is usually free.
-  const { data: ratedAlbums = [] } = useQuery({
-    queryKey: ['albums', 'rated', userId],
-    queryFn: () => fetchAlbums({ status: 'rated', userId }),
-    enabled: userId > 0,
   })
 
   const sortedSongs = useMemo(
@@ -261,8 +241,6 @@ export default function RatingScreen() {
   const ratedIdx = scores.map((s, i) => (s !== null || skipped.has(i) ? i : -1)).filter((i) => i >= 0)
   const withScores = scores.filter((s): s is number => s !== null)
   const runningAvg = withScores.length ? withScores.reduce((a, b) => a + b, 0) / withScores.length : null
-  const bangs = withScores.filter((s) => s >= BANG_THRESHOLD).length
-  const skips = withScores.filter((s) => s < SKIP_THRESHOLD).length
 
   const songsComplete = drafts.length > 0 && drafts.every((t, i) => parseScore(t) !== null || skipped.has(i))
   const factorsComplete =
@@ -283,14 +261,6 @@ export default function RatingScreen() {
             factorWeights?.points,
           )
       : null
-
-  // Where this album would land in the library if it finished at the running
-  // avg, as a percentile. Needs a library of ten for the number to mean much.
-  const pace = useMemo(() => {
-    if (runningAvg == null || ratedAlbums.length < 10) return null
-    const others = ratedAlbums.filter((a) => a.id !== albumId && a.score != null).map((a) => a.score!)
-    return libraryPercentileLabel(runningAvg, others)
-  }, [runningAvg, ratedAlbums, albumId])
 
   function uncarry(i: number) {
     if (!carried.has(i)) return
@@ -319,12 +289,16 @@ export default function RatingScreen() {
     }
   }
 
-  // Passes over carried tracks, so a run of them doesn't need a Next each.
+  // Passes over carried tracks, so a run of them doesn't need a check each.
   const nextIdx = nextTrackIndex(idx, sortedSongs.length, carried)
 
+  // The track slides out to the left and the next comes in from the right.
+  const reduceMotion = useReduceMotion()
+  const [slider] = useState(makeSlider)
+  useEffect(() => { slider.setReduce(reduceMotion) }, [slider, reduceMotion])
+
   function advance() {
-    haptics.selection()
-    if (nextIdx !== -1) setIdx(nextIdx)
+    if (nextIdx !== -1) slider.go(1, () => setIdx(nextIdx))
     else setPhase('factors')
   }
 
@@ -333,72 +307,18 @@ export default function RatingScreen() {
     advance()
   }
 
-  // ── Swipe between tracks ───────────────────────────────────────────────────
-  // The responder is built once and would otherwise close over the first
-  // render's state, so what it needs lives in `swipe` — a plain object with a
-  // stable identity that every render writes into, which the handlers read at
-  // gesture time rather than at build time.
-  //
-  // Lazy useState rather than useRef for all three: they are created once
-  // either way, and reading a ref's .current during render is exactly what
-  // ScoreScale further down is already flagged for.
-  const [slideX] = useState(() => new Animated.Value(0))
-  const [swipe] = useState(() => ({
-    canFwd: false, canBack: false, fwd: () => {}, back: () => {},
-  }))
-  Object.assign(swipe, {
-    // Forward is the same gate the Next button uses: the track needs a score.
-    // Songs unlock in order, so there is nothing to swipe ahead to.
-    canFwd: parseScore(drafts[idx] ?? '') !== null,
-    canBack: idx > 0,
-    fwd: onNext,
-    back: () => setIdx(idx - 1),
-  })
+  function back() {
+    if (idx === 0) return
+    haptics.light()
+    slider.go(-1, () => setIdx(idx - 1))
+  }
 
-  const [pan] = useState(() =>
-    PanResponder.create({
-      // Claim horizontal drags only, so the vertical scroll underneath keeps
-      // working and a mostly-vertical flick never counts as a swipe.
-      onMoveShouldSetPanResponder: (_e, g) =>
-        Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6,
-      onPanResponderMove: (_e, g) => {
-        const { canFwd, canBack } = swipe
-        // A drag with nowhere to go still moves, but heavily damped: the end of
-        // the record and an unscored track should feel like walls rather than
-        // dead pixels.
-        const blocked = (g.dx < 0 && !canFwd) || (g.dx > 0 && !canBack)
-        slideX.setValue(blocked ? g.dx * 0.22 : g.dx)
-      },
-      onPanResponderRelease: (_e, g) => {
-        const { canFwd, canBack, fwd, back } = swipe
-        const leave = (dir: -1 | 1, act: () => void) => {
-          Animated.timing(slideX, {
-            toValue: dir * SCREEN_W,
-            duration: 130,
-            useNativeDriver: true,
-          }).start(() => {
-            act()
-            // Re-enter from the far side, so the new track reads as having come
-            // from the direction you swiped rather than appearing in place.
-            slideX.setValue(-dir * SCREEN_W)
-            Animated.spring(slideX, {
-              toValue: 0, useNativeDriver: true, speed: 18, bounciness: 4,
-            }).start()
-          })
-        }
-        if (g.dx < -SWIPE_MIN && canFwd) return leave(-1, fwd)
-        if (g.dx > SWIPE_MIN && canBack) return leave(1, back)
-        Animated.spring(slideX, {
-          toValue: 0, useNativeDriver: true, speed: 20, bounciness: 6,
-        }).start()
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(slideX, { toValue: 0, useNativeDriver: true, speed: 20 }).start()
-      },
-    }),
-  )
+  function keyTrack(k: string) {
+    setDraftAt(idx, typeKey(drafts[idx] ?? '', k))
+  }
 
   function onSkip() {
+    haptics.light()
     uncarry(idx)
     setSkipped((prev) => new Set(prev).add(idx))
     setDrafts((prev) => {
@@ -411,8 +331,8 @@ export default function RatingScreen() {
 
   function jumpTo(i: number) {
     setListOpen(false)
-    setPhase('tracks')
-    setIdx(i)
+    if (phase !== 'tracks') { setPhase('tracks'); setIdx(i); return }
+    if (i !== idx) slider.go(i > idx ? 1 : -1, () => setIdx(i))
   }
 
   const persist = async (status: 'rated' | 'listening', topSongId?: number): Promise<Album | undefined> => {
@@ -719,6 +639,37 @@ export default function RatingScreen() {
   const song = sortedSongs[idx]
   const done = ratedIdx.length
 
+  // One track's screen, drawn by SlidingTrack again as its motion-blur trail.
+  const trackContent = song ? (
+    <>
+      <View style={styles.trackBlock}>
+        <Text style={styles.trackEyebrow}>TRACK {song.trackNumber ?? idx + 1}</Text>
+        <Text style={styles.trackTitle} numberOfLines={2}>{song.title}</Text>
+        {runtime(song.durationMs) && <Text style={styles.trackMeta}>{runtime(song.durationMs)}</Text>}
+        <View style={styles.listenRow}>
+          <ListenButton key={song.id} title={song.title} artist={album.artist} album={album.albumName} />
+          <StreamLinks title={song.title} artist={album.artist} />
+        </View>
+      </View>
+      <View style={styles.scoreBlock}>
+        {/* The score takes the room between the links and the ramp, centred in it. */}
+        <View style={styles.readoutRoom}>
+          <ScoreReadout text={drafts[idx] ?? ''} />
+        </View>
+        <ScoreRamp value={scores[idx]} />
+        {/* Where a prefilled score came from. Gone once edited. */}
+        {carried.has(idx) && song.carriedFromAlbumName ? (
+          <View style={styles.carryRow}>
+            {song.carriedFromAlbumArtUrl ? (
+              <CoverImage url={song.carriedFromAlbumArtUrl} displayPx={16} style={styles.carryArt} />
+            ) : null}
+            <Text style={styles.carryText} numberOfLines={1}>from {song.carriedFromAlbumName}</Text>
+          </View>
+        ) : null}
+      </View>
+    </>
+  ) : null
+
   return (
     <View style={styles.root}>
       {submit.isPending && !isSong && !revealing && <RecalibratingOverlay />}
@@ -756,8 +707,9 @@ export default function RatingScreen() {
             <Text style={styles.topAlbum} numberOfLines={1}>{album.albumName}</Text>
             <Text style={styles.topArtist} numberOfLines={1}>{album.artist}</Text>
           </View>
-          <Pressable onPress={() => saveDraft.mutate()} disabled={busy} hitSlop={10}>
-            <Text style={styles.saveDraft}>{saveDraft.isPending ? 'Saving…' : 'Save draft'}</Text>
+          {/* Saves and leaves; autosave already keeps the work between taps. */}
+          <Pressable onPress={() => saveDraft.mutate()} disabled={busy} hitSlop={10} accessibilityLabel="Save draft and exit">
+            {saveDraft.isPending ? <VinylSpinner size="small" color={tc.green} /> : <CloudUpload size={23} color={tc.green} strokeWidth={2.2} />}
           </Pressable>
         </View>
 
@@ -769,126 +721,35 @@ export default function RatingScreen() {
           <Text style={styles.progressText}>{done} / {sortedSongs.length}</Text>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {phase === 'tracks' && song ? (
-            <Animated.View
-              {...pan.panHandlers}
-              style={{ transform: [{ translateX: slideX }] }}
-            >
-              <Text style={styles.trackEyebrow}>TRACK {song.trackNumber ?? idx + 1}</Text>
-              <Text style={styles.trackTitle}>{song.title}</Text>
-              {runtime(song.durationMs) && <Text style={styles.trackMeta}>{runtime(song.durationMs)}</Text>}
-
-              <ScoreField
-                value={drafts[idx] ?? ''}
-                onChange={(t) => setDraftAt(idx, t)}
-                label={skipped.has(idx) ? 'SKIPPED' : 'YOUR SCORE'}
-                autoFocus
-              />
-              <ScoreScale value={scores[idx]} />
-
-              {/* Where a prefilled score came from. Gone once edited. */}
-              {carried.has(idx) && song.carriedFromAlbumName ? (
-                <View style={styles.carryRow}>
-                  {song.carriedFromAlbumArtUrl ? (
-                    <CoverImage url={song.carriedFromAlbumArtUrl} displayPx={16} style={styles.carryArt} />
-                  ) : null}
-                  <Text style={styles.carryText} numberOfLines={1}>from {song.carriedFromAlbumName}</Text>
-                </View>
-              ) : null}
-
+        {phase === 'tracks' && song ? (
+          <>
+            <SlidingTrack slider={slider}>{trackContent}</SlidingTrack>
+            <View style={styles.bottom}>
               <View style={styles.actions}>
-                <Pressable style={[styles.listBtn, { borderColor: tc.border }]} onPress={() => setListOpen(true)} accessibilityLabel="Jump to a track">
+                <Pressable style={[styles.iconBtn, { borderColor: tc.border }]} onPress={() => setListOpen(true)} accessibilityLabel="Jump to a track">
                   <ListMusic size={20} color={tc.inkSecondary} />
                 </Pressable>
                 <Pressable
-                  style={({ pressed }) => [
-                    styles.nextBtn,
-                    parseScore(drafts[idx] ?? '') === null && styles.nextBtnOff,
-                    pressed && { opacity: 0.9 },
-                  ]}
-                  onPress={onNext}
-                  disabled={parseScore(drafts[idx] ?? '') === null}
+                  style={[styles.iconBtn, { borderColor: tc.border }, idx === 0 && styles.off]}
+                  onPress={back}
+                  disabled={idx === 0}
+                  accessibilityLabel="Previous track"
                 >
-                  <Text style={styles.nextBtnText}>
-                    {nextIdx !== -1 ? 'Next track' : isEP ? 'Finish' : 'Rate the album'}
-                  </Text>
-                  <ArrowRight size={16} color="#fff" />
+                  <ChevronLeft size={22} color={tc.inkSecondary} />
                 </Pressable>
                 <Pressable style={[styles.skipBtn, { borderColor: tc.border }]} onPress={onSkip}>
                   <Text style={styles.skipBtnText}>Skip</Text>
                 </Pressable>
+                <View style={{ flex: 1 }} />
+                <CheckButton key={idx} score={scores[idx]} onCheck={advance} />
               </View>
-
-              {/* Running average */}
-              <View style={styles.runCard}>
-                <View style={styles.runTop}>
-                  <View>
-                    <Text style={styles.runLabel}>RUNNING AVG</Text>
-                    <Text style={styles.runValue} numberOfLines={1} maxFontSizeMultiplier={NUM_SCALE_CAP}>{runningAvg != null ? runningAvg.toFixed(2) : '—'}</Text>
-                  </View>
-                  <View style={styles.runNotes}>
-                    <Text style={styles.runNote}>{bangs} bang{bangs === 1 ? '' : 's'} · {skips} skip{skips === 1 ? '' : 's'}</Text>
-                    {album.predictedScore != null && (
-                      <Text style={styles.runNote}>predicted was {album.predictedScore.toFixed(2)}</Text>
-                    )}
-                    {pace != null && <Text style={styles.runNote}>on pace for the {pace}</Text>}
-                  </View>
-                </View>
-                <View style={styles.chipRow}>
-                  {sortedSongs.map((s, i) => {
-                    const v = scores[i]
-                    const open = reach(i, idx)
-                    return (
-                      <Pressable
-                        key={s.id}
-                        onPress={() => open && jumpTo(i)}
-                        disabled={!open}
-                        // Vertical only, and half the 4px gap horizontally: a
-                        // wider slop would overlap its neighbour and hand the
-                        // tap to the wrong track.
-                        hitSlop={{ top: 14, bottom: 14, left: 2, right: 2 }}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: !open, selected: i === idx }}
-                        accessibilityLabel={
-                          `Track ${s.trackNumber ?? i + 1}, ${s.title}` +
-                          (v != null ? `, scored ${v.toFixed(1)}`
-                            : skipped.has(i) ? ', skipped'
-                            : i === idx ? ', rating now'
-                            : ', locked')
-                        }
-                        style={({ pressed }) => [
-                          styles.chip,
-                          { backgroundColor: v != null ? scoreColor(v) : colors.inset },
-                          i === idx && [styles.chipCurrent, { borderColor: tc.ink }],
-                          pressed && open && styles.chipPressed,
-                        ]}
-                      />
-                    )
-                  })}
-                </View>
-                {/* The chips were previously decoration, so say once that they
-                    are not — only when there is somewhere back to go. */}
-                {sortedSongs.some((_, i) => i !== idx && reach(i, idx)) && (
-                  <Text style={styles.chipHint}>Tap a track to go back</Text>
-                )}
-              </View>
-
-              {/* Up next */}
-              {idx < sortedSongs.length - 1 && (
-                <>
-                  <Text style={styles.sectionLabel}>UP NEXT</Text>
-                  {sortedSongs.slice(idx + 1, idx + 4).map((s) => (
-                    <View key={s.id} style={[styles.upRow, { borderColor: tc.border }]}>
-                      <Text style={styles.upNum}>{s.trackNumber}</Text>
-                      <Text style={styles.upTitle} numberOfLines={1}>{s.title}</Text>
-                      <Text style={styles.upLocked}>locked</Text>
-                    </View>
-                  ))}
-                </>
-              )}
-            </Animated.View>
-          ) : phase === 'factors' ? (
+              <Keypad onKey={keyTrack} />
+              <KeyCatcher onKey={keyTrack} onEnter={onNext} />
+            </View>
+          </>
+        ) : (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {phase === 'factors' ? (
             /* Factors */
             <>
               <Text style={styles.trackEyebrow}>{isEP ? 'FINISH' : 'THE ALBUM'}</Text>
@@ -1015,6 +876,7 @@ export default function RatingScreen() {
             <Text style={styles.deleteRowText}>Delete album</Text>
           </Pressable>
         </ScrollView>
+        )}
 
         <TrackSheet
           visible={listOpen}
@@ -1023,103 +885,13 @@ export default function RatingScreen() {
           skipped={skipped}
           reach={reach}
           current={phase === 'tracks' ? idx : -1}
+          avg={runningAvg}
           onPick={jumpTo}
           onClose={() => setListOpen(false)}
+          onDelete={() => { setListOpen(false); confirmDelete() }}
+          deleting={deleting || busy}
         />
       </SafeAreaView>}
-    </View>
-  )
-}
-
-/** The big typed score. The number itself is the input. */
-function ScoreField({
-  value,
-  onChange,
-  label,
-  autoFocus,
-}: {
-  value: string
-  onChange: (t: string) => void
-  label: string
-  autoFocus?: boolean
-}) {
-  const tc = useColors()
-  const n = parseScore(value)
-  return (
-    <View style={styles.scoreWrap}>
-      <TextInput
-        style={[styles.scoreInput, { color: n != null ? scoreColor(n) : colors.inkMuted }]}
-        value={value}
-        onChangeText={onChange}
-        keyboardType="decimal-pad"
-        placeholder="—"
-        placeholderTextColor={tc.inkMuted}
-        maxLength={4}
-        autoFocus={autoFocus}
-        selectTextOnFocus
-        textAlign="center"
-      />
-      <Text style={styles.scoreLabel}>{label}</Text>
-    </View>
-  )
-}
-
-/** Where the score you're typing lands on the 0–10 ramp.
- *
- *  The dot is driven off a measured track width rather than a percentage
- *  string: percentages can't be animated on the native thread, and this runs on
- *  every keystroke. It springs rather than snapping so a digit typed or deleted
- *  reads as the same dot moving, not a new one appearing somewhere else.
- *
- *  The SKIP / BANG captions that used to sit under here are gone. They were in
- *  a space-between row with 0 and 10, which spread all four evenly — so 6.5 and
- *  8.0 were drawn at a third and two thirds of the track, nowhere near where
- *  those scores actually fall. A caption that lies about its own position is
- *  worse than no caption; the ramp's colour already says where the bands are. */
-function ScoreScale({ value }: { value: number | null }) {
-  const tc = useColors()
-  const [trackW, setTrackW] = useState(0)
-  const x = useRef(new Animated.Value(0)).current
-  const opacity = useRef(new Animated.Value(0)).current
-
-  const clamped = value != null ? Math.max(0, Math.min(10, value)) : null
-  const target = clamped != null && trackW > 0 ? (clamped / 10) * trackW : 0
-
-  // The dot appears at its value rather than sliding in from zero the first
-  // time; every move after that animates.
-  const placed = useRef(false)
-
-  useEffect(() => {
-    if (trackW === 0) return
-    if (clamped == null) {
-      Animated.timing(opacity, { toValue: 0, duration: 120, useNativeDriver: true }).start()
-      placed.current = false
-      return
-    }
-    if (placed.current) {
-      Animated.spring(x, { toValue: target, useNativeDriver: true, friction: 9, tension: 90 }).start()
-    } else {
-      x.setValue(target)
-      placed.current = true
-    }
-    Animated.timing(opacity, { toValue: 1, duration: 140, useNativeDriver: true }).start()
-  }, [clamped, target, trackW, x, opacity])
-
-  return (
-    <View style={styles.scaleWrap}>
-      <View style={styles.scaleTrack} onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-          <View key={i} style={{ flex: 1, backgroundColor: scoreColor(i + 0.5) }} />
-        ))}
-      </View>
-      <Animated.View
-        pointerEvents="none"
-        style={[[styles.scaleMarker, { borderColor: tc.green }], { opacity, transform: [{ translateX: x }] }]}
-      />
-      <View style={styles.scaleLabels}>
-        <Text style={styles.scaleLabel}>0</Text>
-        <Text style={styles.scaleLabel}>10</Text>
-      </View>
     </View>
   )
 }
@@ -1131,8 +903,11 @@ function TrackSheet({
   skipped,
   reach,
   current,
+  avg,
   onPick,
   onClose,
+  onDelete,
+  deleting,
 }: {
   visible: boolean
   songs: Song[]
@@ -1141,8 +916,12 @@ function TrackSheet({
   /** The screen's canJumpTo, so the sheet and the chips agree. */
   reach: (i: number, current: number) => boolean
   current: number
+  /** The running average, here rather than on the track's screen (Jack's decision). */
+  avg: number | null
   onPick: (i: number) => void
   onClose: () => void
+  onDelete: () => void
+  deleting: boolean
 }) {
   const tc = useColors()
   return (
@@ -1150,7 +929,10 @@ function TrackSheet({
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet}>
           <View style={styles.sheetHead}>
-            <Text style={styles.sheetTitle}>Tracks</Text>
+            <View>
+              <Text style={styles.sheetTitle}>Tracks</Text>
+              <Text style={styles.sheetAvg}>avg {avg != null ? avg.toFixed(2) : '—'}</Text>
+            </View>
             <Pressable onPress={onClose} hitSlop={10}><X size={20} color={tc.inkTertiary} /></Pressable>
           </View>
           <ScrollView style={{ maxHeight: 380 }}>
@@ -1186,6 +968,18 @@ function TrackSheet({
               )
             })}
           </ScrollView>
+          {/* Abandoning a rating is a real thing to want, but not near the
+              controls used to finish one. */}
+          <Pressable
+            style={styles.deleteRow}
+            onPress={onDelete}
+            disabled={deleting}
+            hitSlop={8}
+            accessibilityLabel="Delete album from your library"
+          >
+            <Trash2 size={14} color={DANGER} />
+            <Text style={styles.deleteRowText}>Delete album</Text>
+          </Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -1228,7 +1022,6 @@ const styles = StyleSheet.create({
   artInitial: { fontFamily: fonts.display, fontSize: 18, color: colors.inkMuted },
   topAlbum: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   topArtist: { fontFamily: fonts.body, fontSize: 12.5, color: colors.inkTertiary, marginTop: 1 },
-  saveDraft: { fontFamily: fonts.bodySemiBold, fontSize: 14, color: colors.green },
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, marginTop: 2 },
   progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.inset, overflow: 'hidden' },
@@ -1236,6 +1029,17 @@ const styles = StyleSheet.create({
   progressText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkTertiary },
 
   content: { paddingHorizontal: spacing.lg, paddingBottom: 60 },
+
+  trackBlock: { alignItems: 'center', paddingHorizontal: spacing.lg },
+  listenRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
+  scoreBlock: { flex: 1, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
+  readoutRoom: { flex: 1, justifyContent: 'center' },
+  bottom: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  iconBtn: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  skipBtn: { height: 48, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  skipBtnText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.inkSecondary },
+  off: { opacity: 0.4 },
 
   trackEyebrow: {
     fontFamily: fonts.bodyBold,
@@ -1250,110 +1054,21 @@ const styles = StyleSheet.create({
   trackTitle: { fontFamily: fonts.displayBlack, fontSize: 32, color: colors.ink, textAlign: 'center', marginTop: 6 },
   trackMeta: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.inkTertiary, textAlign: 'center', marginTop: 6 },
 
-  scoreWrap: { alignItems: 'center', marginTop: spacing.xl },
-  scoreInput: {
-    fontFamily: fonts.display,
-    fontSize: 72,
-    lineHeight: 82,
-    minWidth: 180,
-    padding: 0,
-  },
-  scoreLabel: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.6, color: colors.inkMuted, marginTop: -2 },
 
-  scaleWrap: { marginTop: spacing.lg },
-  scaleTrack: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
-  scaleMarker: {
-    position: 'absolute',
-    top: -5,
-    // Anchored at the track's origin; translateX carries it. The negative
-    // margin centres the dot on its value rather than hanging it to the right.
-    left: 0,
-    marginLeft: -8,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#fff',
-    borderWidth: 2.5,
-  },
-  scaleLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  scaleLabel: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.inkMuted },
 
   reviewInput: {
     minHeight: 180, borderRadius: radii.md, backgroundColor: colors.inset,
     paddingHorizontal: spacing.md, paddingVertical: spacing.md, marginTop: spacing.lg,
     fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.ink,
   },
-  actions: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm, marginTop: spacing.xl },
-  nextBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: colors.green,
-    borderRadius: radii.md,
-    paddingVertical: 16,
-  },
-  nextBtnOff: { backgroundColor: colors.inkMuted },
-  nextBtnText: { fontFamily: fonts.bodySemiBold, fontSize: 16, color: '#fff' },
-  skipBtn: {
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-    backgroundColor: colors.raised,
-    borderRadius: radii.md,
-    borderWidth: 1,
-  },
-  skipBtnText: { fontFamily: fonts.bodySemiBold, fontSize: 15, color: colors.inkSecondary },
-  listBtn: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 52,
-    backgroundColor: colors.raised,
-    borderRadius: radii.md,
-    borderWidth: 1,
-  },
 
-  runCard: {
-    backgroundColor: 'rgba(45,106,79,0.07)',
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    marginTop: spacing.xl,
-  },
-  runTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  runLabel: { fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1.2, color: colors.green },
-  runValue: { fontFamily: fonts.display, fontSize: 34, color: colors.green, marginTop: 2 },
-  runNotes: { alignItems: 'flex-end', gap: 2 },
-  runNote: { fontFamily: fonts.body, fontSize: 12.5, color: colors.inkSecondary },
-  chipRow: { flexDirection: 'row', gap: 4, marginTop: spacing.md },
-  chip: { flex: 1, height: 28, borderRadius: 5 },
-  chipCurrent: { borderWidth: 2, },
-  chipPressed: { opacity: 0.55 },
   carryRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 6, marginTop: spacing.md,
   },
   carryArt: { width: 16, height: 16, borderRadius: 3 },
   carryText: { fontFamily: fonts.body, fontSize: 12, color: colors.inkSecondary, flexShrink: 1 },
-  chipHint: { fontFamily: fonts.body, fontSize: 11, color: colors.inkTertiary, marginTop: spacing.sm, textAlign: 'center' },
 
-  sectionLabel: {
-    fontFamily: fonts.labelBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: colors.inkMuted,
-    marginTop: spacing.xl,
-    marginBottom: spacing.xs,
-  },
-  upRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  upNum: { fontFamily: fonts.body, fontSize: 12, color: colors.inkMuted, width: 18 },
-  upTitle: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.inkTertiary },
-  upLocked: { fontFamily: fonts.body, fontSize: 12, color: colors.inkMuted },
 
   warn: { fontFamily: fonts.body, fontSize: 13, color: colors.danger, textAlign: 'center', marginTop: spacing.md },
 
@@ -1432,6 +1147,7 @@ const styles = StyleSheet.create({
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   sheetTitle: { fontFamily: fonts.bodySemiBold, fontSize: 16, color: colors.ink },
+  sheetAvg: { fontFamily: fonts.body, fontSize: 12.5, color: colors.inkTertiary, marginTop: 2 },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',

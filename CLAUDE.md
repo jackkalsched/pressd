@@ -133,7 +133,7 @@ cd frontend && npm run typecheck && npx eslint .
 cd mobile && npm run typecheck && npx eslint .
 ```
 
-Lint baselines: web **14 problems (10 errors, 4 warnings)**; mobile **120 problems (115 errors, 5 warnings)** (mostly `react-hooks/refs` on
+Lint baselines: web **14 problems (10 errors, 4 warnings)**; mobile **107 problems (102 errors, 5 warnings)** (mostly `react-hooks/refs` on
 `useRef(...).current`: hold an `Animated.Value` in `useState(() => …)` instead). If your change
 doesn't add to those counts, you haven't regressed them. New taste-overlap code gets a test.
 

@@ -146,6 +146,8 @@ and a shared-client wrapper.
 - **Compare:** `fetchRankedSongs` is mobile-only.
 - **Artist page:** web shows the artist photo (`fetchArtistImage`) only in search's artist rows.
 - **Threads:** web's thread doesn't preview a post's first reply under it.
+- **Rating:** web's track step has no Spotify / Apple Music links (iPhone's `StreamLinks`, a search by
+  title and artist).
 
 Not gaps: push registration and notification preferences (no web push), What's new (Jack's decision),
 contacts matching (no address book on web), `fetchMe` / `fetchProfile` / `fetchUsers` (web reaches the

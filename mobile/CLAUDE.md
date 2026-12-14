@@ -20,6 +20,8 @@ is always loaded.
   `expo-contacts` is pinned to `57.0.0` for this reason), and run the Release build before pushing.
 - Never add Firebase in Xcode as a Swift package: React Native Firebase brings it through CocoaPods
   (`$RNFirebaseDisableSPM`), and two copies fail with `redefinition of module 'Firebase'`.
+- `expo-audio` is pinned to `57.0.0`, the last release before this app's `expo-modules-core` 57.0.3
+  (the listen button's player).
 - `react-native-reanimated` 4.5.1, `react-native-worklets` 0.10.2 and
   `@react-native-masked-view/masked-view` 0.3.2 are pinned exactly (already in the native build
   through expo-router; used by `PredictedScore`).
@@ -78,6 +80,25 @@ the notifications ask per device.
 Order: username → tutorial → phone prompt → What's new → notifications ask → people sheet. No launch
 prompt or sheet opens over the first run or the rating flow: each holds on `HELD_ON` screens.
 Each is described in its rule (`profiles-social.md`, `taste-overlap.md`); What's new is below.
+
+## The rating screen's song step (`app/rate/[id].tsx`, `components/SongScorer.tsx`)
+
+Settled in a sandbox with Jack. Each track is its number, title and runtime, a listen button (the
+track's 30-second preview: `lib/clips.ts` asks the iTunes Search API from the phone on the first
+press, matched by `normalizeTrackTitle` then artist then album; played by `expo-audio`, even with
+the ringer off; play / pause, a moving equaliser and the time left; greyed when there's no clip;
+stops when the track leaves), Spotify / Apple Music
+links (outlined 26pt marks with 44pt tap areas; a search by title and artist, universal links), and
+the score typed on an in-app keypad (`Keypad`; the system keyboard never shows; a hardware keyboard
+types through the hidden `KeyCatcher`, Return moves on). An empty score is a ghosted `0.0`. The score
+sits centred between the links and the 0–10 ramp. Below: the track list, back one, Skip, and the
+**check**, the only way forward (no swipe, no Next button; Jack's decision): in the score's colour,
+pressed it squashes, sends sound waves and sparks out and buzzes `success`, and 0.42s later the next
+track slides in from the right (`makeSlider`; back slides the other way) with a motion-blur trail of
+fading copies (`SlidingTrack`; no blur library). Skip moves straight on, no mark. No running average
+on the screen (Jack's decision): it's a line at the top of the track sheet, beside every track's score
+and Delete album. The cloud icon is Save draft and exit; autosave runs regardless. Reduce Motion
+drops the slide, burst and pops. The album factors and review keep the system keyboard.
 
 ## The rating reveal (`components/RatingReveal.tsx`, `components/CoverFlight.tsx`, `lib/coverFlight.ts`)
 
