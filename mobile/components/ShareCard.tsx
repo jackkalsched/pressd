@@ -6,7 +6,7 @@
 // Share control on any finished album — so it takes the album to render rather
 // than assuming it belongs to the viewer. Rank and distribution are computed
 // against *that album's owner* (useShareStats).
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Animated, Dimensions, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import VinylSpinner from './VinylSpinner'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -60,16 +60,14 @@ export default function ShareCard({ album, onClose }: { album: Album; onClose: (
   const stats = useShareStats(album)
   const format = FORMATS[index].key
 
-  // Reset the slide only once the arrived format is the one on screen, or the
-  // old card would flash back into place for a frame.
-  useLayoutEffect(() => {
-    slide.setValue(0)
-  }, [index, slide])
-
   // The arrows wrap: past the last format comes the first.
   function step(dir: number) {
     if (incoming) return
     const to = (index + dir + FORMATS.length) % FORMATS.length
+    // The card on screen only carries the slide while one runs, so the value is
+    // reset here, before it's attached: resetting it after a native-driven run
+    // could leave the arrived card parked off-screen until something redrew it.
+    slide.setValue(0)
     setIncoming({ to, dir })
     Animated.timing(slide, { toValue: 1, duration: SLIDE_MS, easing: SLIDE_EASING, useNativeDriver: true }).start(() => {
       setIndex(to)
@@ -121,7 +119,7 @@ export default function ShareCard({ album, onClose }: { album: Album; onClose: (
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.stage}>
-          <Animated.View style={{ transform: [{ translateX: out }] }}>
+          <Animated.View style={incoming ? { transform: [{ translateX: out }] } : null}>
             {/* Captured region — everything inside becomes the shared PNG. */}
             <View ref={cardRef} collapsable={false}>
               <FormatCard format={format} album={album} stats={stats} look={look} />
