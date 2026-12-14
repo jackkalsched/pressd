@@ -64,7 +64,7 @@ import { useRecalibrationMessage } from '@pressd/shared/hooks/useRecalibration'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, useScoreColor, pageAlpha, scoreColor } from '../../theme/tokens'
 import {
   CheckButton, KeyCatcher, Keypad, ListenButton, ScoreRamp, ScoreReadout, SlidingTrack, StreamLinks,
-  makeSlider, parseScore, typeKey, useReduceMotion,
+  makeSlider, parseScore, stopClips, typeKey, useReduceMotion,
 } from '../../components/SongScorer'
 
 const DANGER = '#b91c1c'
@@ -244,7 +244,6 @@ export default function RatingScreen() {
     [factorText],
   )
 
-  const ratedIdx = scores.map((s, i) => (s !== null || skipped.has(i) ? i : -1)).filter((i) => i >= 0)
   const withScores = scores.filter((s): s is number => s !== null)
   const runningAvg = withScores.length ? withScores.reduce((a, b) => a + b, 0) / withScores.length : null
 
@@ -306,6 +305,7 @@ export default function RatingScreen() {
   useEffect(() => { slider.setReduce(reduceMotion) }, [slider, reduceMotion])
 
   function advance() {
+    stopClips()
     if (nextIdx !== -1) slider.go(1, () => setIdx(nextIdx))
     else setPhase('factors')
   }
@@ -662,14 +662,16 @@ export default function RatingScreen() {
 
   const busy = submit.isPending || saveDraft.isPending
   const song = sortedSongs[idx]
-  const done = ratedIdx.length
+  // Where you are in the record, not how many songs have scores: carried scores
+  // from singles would otherwise put the count ahead of the track on screen.
+  const trackPos = phase === 'tracks' ? idx + 1 : sortedSongs.length
 
   // One track's screen, drawn by SlidingTrack again as its motion-blur trail.
   const trackContent = song ? (
     <>
       <View style={styles.trackBlock}>
         {/* The track number's line, left empty (Jack's decision) so the title stays put. */}
-        <Text style={[styles.trackEyebrow, { opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no"> </Text>
+        <Text style={[styles.trackEyebrow, { opacity: 0, marginTop: spacing.sm }]} accessibilityElementsHidden importantForAccessibility="no"> </Text>
         {/* A title long enough to wrap drops a size, so two lines don't push the score onto the slider. */}
         <Text style={[styles.trackTitle, song.title.length > LONG_TITLE && styles.trackTitleLong]} numberOfLines={2}>{song.title}</Text>
         {runtime(song.durationMs) && <Text style={styles.trackMeta}>{runtime(song.durationMs)}</Text>}
@@ -678,7 +680,7 @@ export default function RatingScreen() {
           <StreamLinks title={song.title} artist={album.artist} />
         </View>
       </View>
-      <View style={styles.scoreBlock}>
+      <View style={[styles.scoreBlock, { paddingBottom: spacing.lg }]}>
         {/* The score takes the room between the links and the ramp, centred in it. */}
         <View style={styles.readoutRoom}>
           <ScoreReadout text={drafts[idx] ?? ''} />
@@ -746,9 +748,9 @@ export default function RatingScreen() {
         {!(phase === 'factors' && !isEP) && (
         <View style={styles.progressRow}>
           <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${(done / Math.max(1, sortedSongs.length)) * 100}%` }]} />
+            <View style={[styles.progressFill, { width: `${(trackPos / Math.max(1, sortedSongs.length)) * 100}%` }]} />
           </View>
-          <Text style={styles.progressText}>{done} / {sortedSongs.length}</Text>
+          <Text style={styles.progressText}>{trackPos} / {sortedSongs.length}</Text>
         </View>
         )}
         {phase === 'tracks' && song ? (

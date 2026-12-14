@@ -215,6 +215,13 @@ const KNOB = 26
 
 const CLIP_SECONDS = 30
 
+// Every clip player alive, so rating a song can silence it before its screen
+// has slid away.
+const CLIPS = new Set<AudioPlayer>()
+export function stopClips() {
+  CLIPS.forEach((p) => p.pause())
+}
+
 /** Listen to the track's 30-second preview (lib/clips.ts): play / pause, a
  *  little equaliser that moves while it plays and holds still when it doesn't,
  *  and the time left. The clip is looked up on the first press; a track with
@@ -228,7 +235,11 @@ export function ListenButton({ title, artist, album }: { title: string; artist: 
   const [bars] = useState(() => [0.45, 0.85, 0.6, 1, 0.5].map((h) => new Animated.Value(h)))
   const playing = state === 'playing'
 
-  useEffect(() => () => player?.remove(), [player])
+  useEffect(() => {
+    if (!player) return
+    CLIPS.add(player)
+    return () => { CLIPS.delete(player); player.remove() }
+  }, [player])
 
   useEffect(() => {
     if (!player) return
@@ -492,6 +503,7 @@ export function CheckButton({ score, onCheck }: { score: number | null; onCheck:
           accessibilityLabel="Done with this track"
           onPress={() => {
             haptics.success()
+            stopClips() // the song's rated: its clip ends with the press, not the slide
             setBurst((b) => b + 1)
             if (!reduceMotion) {
               scale.setValue(0.9)

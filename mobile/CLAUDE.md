@@ -83,13 +83,15 @@ Each is described in its rule (`profiles-social.md`, `taste-overlap.md`); What's
 
 ## The rating screen's song step (`app/rate/[id].tsx`, `components/SongScorer.tsx`)
 
-Settled in a sandbox with Jack. Under the progress bar, "Up next · {title}" (the next track to rate,
+Settled in a sandbox with Jack. The count beside the progress bar is the track on screen (its
+position, not how many songs have scores, which carried ones would run ahead of). Under it, "Up next · {title}" (the next track to rate,
 past carried ones; "the album" on the last). Each track is its title (no track number: its line is
 kept blank so nothing moves; over `LONG_TITLE` 17 characters the title drops 32 → 24pt, two lines
 at most) and runtime, a listen button (the track's 30-second preview: `lib/clips.ts` asks the
 iTunes Search API from the phone on the first press, matched by `normalizeTrackTitle` then artist
 then album; played by `expo-audio`, even with the ringer off; play / pause, a moving equaliser and
-the time left; greyed when there's no clip; stops when the track leaves), Spotify / Apple Music
+the time left; greyed when there's no clip; stops on the check or Skip (`stopClips`) and when the
+track leaves), Spotify / Apple Music
 links (outlined 26pt marks with 44pt tap areas; a search by title and artist, universal links), and
 the score typed on an in-app keypad (`Keypad`, 60pt keys whose outer bottom corners follow the
 screen, lifted clear of the home indicator; the system keyboard never shows; a hardware keyboard
