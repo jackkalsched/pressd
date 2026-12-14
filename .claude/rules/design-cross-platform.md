@@ -188,7 +188,7 @@ on its own grid in web pixels, which iPhone scales through `u()` from the width 
 
 - **Story** (1080×1920): blurred cover backdrop under a thinner wash than Top songs (0.4). The header
   is three lines: the cover beside every credited artist · year and the rated date; the title across the
-  full width (two lines shrinking to fit on iPhone, stepping down a size by length on web); the score on
+  full width (two lines); the score on
   its own line. No bang or skip percentages (Jack's decision). Then the review (three lines);
   the owner's score distribution with this
   record marked; every track with a bar and score, the best ▲ and worst ▼ (rows shrink to fit a long
@@ -199,7 +199,9 @@ on its own grid in web pixels, which iPhone scales through `u()` from the width 
 - **Banner** (1150×290): cover, title, artists, score, in four looks: dark, green (score in white),
   light, or the blurred cover darkened.
 
-The blur differs by platform: iPhone uses expo-image's `blurRadius`; web draws the cover into a 10px
+Every title is sized by `fitTitleSize` (`shared/src/types.ts`) for its column (`*_TITLE_W`, the same
+on both): the largest size up to the format's own at which no word breaks across lines and the title
+fits its line count, ellipsised only past a floor. The blur differs by platform: iPhone uses expo-image's `blurRadius`; web draws the cover into a 10px
 canvas and lets the browser smooth it large, since html2canvas ignores CSS `filter`. The distribution
 is the copy's owner's library (`useShareStats`). An iPhone image is captured at
 the preview's size times the screen scale, so a story comes out near 700px wide.

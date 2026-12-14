@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   songScoreColor,
   EP_MAX_TRACKS,
+  fitTitleSize,
   type Album,
 } from '@pressd/shared/types'
 import { fetchAlbums } from '../lib/api'
@@ -99,6 +100,11 @@ export const BANNER_LOOKS: { key: BannerLook; swatch: string }[] = [
 ]
 const BANNER_W = 1150
 const BANNER_H = 290
+// The title column's width on each grid, for fitTitleSize: what's left beside
+// the cover and a two-decimal score. Web's ShareFormats.tsx uses the same.
+const BANNER_TITLE_W = 480
+const SONGS_TITLE_W = 270
+const STORY_TITLE_W = 912
 
 export function BannerCard({ album, look, w }: { album: Album; look: BannerLook; w: number }) {
   const u = (px: number) => (px * w) / BANNER_W
@@ -115,7 +121,7 @@ export function BannerCard({ album, look, w }: { album: Album; look: BannerLook;
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: u(30), paddingRight: u(56), gap: u(34) }}>
         <Cover album={album} size={u(230)} radius={u(30)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.displayBlack, fontSize: u(68), color: title }}>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.displayBlack, fontSize: u(fitTitleSize(album.albumName, 68, BANNER_TITLE_W, 1, 44)), color: title }}>
             {album.albumName}
           </Text>
           <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: u(34), color: sub, marginTop: u(6) }}>
@@ -137,6 +143,7 @@ export const SONGS_H = 940
 
 export function TopSongsCard({ album, stats, w }: { album: Album; stats: ShareStats; w: number }) {
   const u = (px: number) => (px * w) / SONGS_W
+  const songsTitle = fitTitleSize(album.albumName, 76, SONGS_TITLE_W, 2)
   const top = stats.byScore.slice(0, 3)
   return (
     <View style={{ width: w, height: u(SONGS_H), borderRadius: u(64), overflow: 'hidden' }}>
@@ -146,7 +153,7 @@ export function TopSongsCard({ album, stats, w }: { album: Album; stats: ShareSt
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(34), marginTop: u(40) }}>
           <Cover album={album} size={u(196)} radius={u(30)} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.displayBlack, fontSize: u(76), lineHeight: u(82), color: INK }}>
+            <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.displayBlack, fontSize: u(songsTitle), lineHeight: u(songsTitle * 1.08), color: INK }}>
               {album.albumName}
             </Text>
             <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: u(34), color: WARM, marginTop: u(4) }}>
@@ -221,7 +228,7 @@ export function StoryCard({ album, stats, w }: { album: Album; stats: ShareStats
             </Text>
           </View>
         </View>
-        <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontFamily: fonts.displayBlack, fontSize: u(84), color: INK, marginTop: u(32) }}>
+        <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: fonts.displayBlack, fontSize: u(fitTitleSize(album.albumName, 84, STORY_TITLE_W, 2)), color: INK, marginTop: u(32) }}>
           {album.albumName}
         </Text>
         <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(132), lineHeight: u(136), marginTop: u(12), color: album.score !== null ? songScoreColor(album.score) : INK }}>

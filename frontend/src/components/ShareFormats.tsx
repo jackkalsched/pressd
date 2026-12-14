@@ -4,7 +4,7 @@
 // ShareFormats.tsx draws the same cards on the same grids: change both.
 // They stay light in dark mode (a picture people post) and use the app's faces.
 import { useEffect, useState } from 'react'
-import { songScoreColor } from '@pressd/shared/types'
+import { fitTitleSize, songScoreColor } from '@pressd/shared/types'
 import type { Album } from '../types'
 import { GREEN, type BannerLook, type ShareStats } from '../lib/shareStats'
 
@@ -73,6 +73,11 @@ function Mark({ size = 30 }: { size?: number }) {
 
 // ── Banner ────────────────────────────────────────────────────────────────
 
+// The title column's width on each grid, for fitTitleSize: what's left beside
+// the cover and a two-decimal score. iPhone's ShareFormats.tsx uses the same.
+const BANNER_TITLE_W = 480
+const SONGS_TITLE_W = 270
+const STORY_TITLE_W = 912
 export const BANNER_W = 1150
 export const BANNER_H = 290
 
@@ -89,7 +94,7 @@ export function BannerCard({ album, look }: { album: Album; look: BannerLook }) 
       <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', gap: 34, padding: '0 56px 0 30px' }}>
         <Cover album={album} size={230} radius={30} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ ...TITLE, ...clip, fontSize: 68, lineHeight: 1.15, color: title }}>{album.albumName}</div>
+          <div style={{ ...TITLE, ...clip, fontSize: fitTitleSize(album.albumName, 68, BANNER_TITLE_W, 1, 44), lineHeight: 1.15, color: title }}>{album.albumName}</div>
           <div style={{ ...BODY, ...clip, fontWeight: 500, fontSize: 34, color: sub, marginTop: 6 }}>{[album.artist, ...album.extraArtists].join(', ')}</div>
         </div>
         <span className="font-display" style={{ fontSize: 112, color: score }}>{scoreText(album.score)}</span>
@@ -112,7 +117,7 @@ export function TopSongsCard({ album, stats }: { album: Album; stats: ShareStats
         <div style={{ display: 'flex', alignItems: 'center', gap: 34, marginTop: 40 }}>
           <Cover album={album} size={196} radius={30} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...TITLE, fontSize: 76, lineHeight: 1.08 }}>{album.albumName}</div>
+            <div style={{ ...TITLE, fontSize: fitTitleSize(album.albumName, 76, SONGS_TITLE_W, 2), lineHeight: 1.08, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{album.albumName}</div>
             <div style={{ ...BODY, ...clip, fontWeight: 500, fontSize: 34, color: WARM, marginTop: 4 }}>{album.artist}</div>
           </div>
           <span className="font-display" style={{ fontSize: 124, color: album.score !== null ? songScoreColor(album.score) : INK }}>{scoreText(album.score)}</span>
@@ -169,8 +174,8 @@ export function StoryCard({ album, stats }: { album: Album; stats: ShareStats })
             <div style={{ ...BODY, fontSize: 28, color: WARM, marginTop: 6 }}>Rated {ratedOn(album)}</div>
           </div>
         </div>
-        {/* A long title steps down a size rather than losing words. */}
-        <div style={{ ...TITLE, fontSize: album.albumName.length > 40 ? 58 : album.albumName.length > 20 ? 70 : 84, lineHeight: 1.06, marginTop: 32, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{album.albumName}</div>
+        {/* A long title shrinks rather than breaking a word or losing one. */}
+        <div style={{ ...TITLE, fontSize: fitTitleSize(album.albumName, 84, STORY_TITLE_W, 2), lineHeight: 1.06, marginTop: 32, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{album.albumName}</div>
         <span className="font-display" style={{ fontSize: 132, lineHeight: '136px', marginTop: 12, color: album.score !== null ? songScoreColor(album.score) : INK }}>{scoreText(album.score)}</span>
 
         {album.review && (

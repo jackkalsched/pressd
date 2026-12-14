@@ -590,3 +590,21 @@ export type SearchGroup = 'people' | 'albums' | 'artists' | 'songs' | 'bins'
 /** Pressd's App Store listing: what a contact invite texts (mobile's Find
  *  friends), and web's default for "Download on the App Store" (lib/iosApp.ts). */
 export const APP_STORE_URL = 'https://apps.apple.com/us/app/pressd-music-ratings/id6796907083'
+
+/**
+ * The largest size, up to `base`, at which an album title set in the display
+ * face fits `lines` lines of `width` without a word broken across two (iOS and
+ * browsers both split a word too wide for its line), and never below `min`
+ * (past that, the caller's line clamp ellipsises). Widths are estimated per
+ * character, capitals and digits wider than lowercase, and on the generous
+ * side; neither the share cards nor the server can measure the font itself.
+ */
+export function fitTitleSize(title: string, base: number, width: number, lines: number, min = base * 0.5): number {
+  const ems = (s: string) =>
+    [...s].reduce((t, c) => t + (/[\s.,'’:;!|il]/.test(c) ? 0.3 : /[A-Z0-9]/.test(c) ? 0.74 : 0.58), 0)
+  const longest = Math.max(0, ...title.split(/\s+/).map(ems))
+  const whole = ems(title)
+  // A wrapped line rarely fills its width, so the whole title gets 85% of each.
+  const fit = Math.min(base, longest ? width / longest : base, whole ? (width * lines * 0.85) / whole : base)
+  return Math.max(min, Math.floor(fit))
+}
