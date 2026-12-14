@@ -5,7 +5,7 @@
 // a motion-blur trail. Worked out in a sandbox and kept as Jack chose it: the
 // check is the only way forward (no swipe), and no running average on screen.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, Easing, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, Linking, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
 import { Check, Delete, Pause, Play } from 'lucide-react-native'
@@ -55,6 +55,9 @@ export function Keypad({ onKey }: { onKey: (k: string) => void }) {
               accessibilityLabel={k === 'del' ? 'Delete' : k === '.' ? 'Point' : k}
               style={({ pressed }) => [
                 styles.key,
+                // The bottom corners follow the phone's rounded screen.
+                k === '.' && { borderBottomLeftRadius: 30 },
+                k === 'del' && { borderBottomRightRadius: 30 },
                 { backgroundColor: pressed ? tc.inset : tc.raised, transform: [{ scale: pressed ? 0.95 : 1 }] },
               ]}
             >
@@ -117,28 +120,91 @@ export function ScoreReadout({ text }: { text: string }) {
 /** Where the score lands on the 0–10 ramp. The dot is driven off the measured
  *  width (a percentage can't animate on the native thread) and springs, so a
  *  digit typed or deleted reads as the same dot moving. */
-export function ScoreRamp({ value }: { value: number | null }) {
+/** The score slider: a slim track that reveals the red-to-green scale up to the
+ *  knob (ringed in the score's colour), ticks at each whole number and 0, 2 … 10
+ *  beneath. Dragging or
+ *  tapping sets the score in tenths (a tick per step); typing moves it too. */
+export function ScoreRamp({ value, onChange }: { value: number | null; onChange: (v: number) => void }) {
   const tc = useColors()
+  const sc = useScoreColor()
   const [w, setW] = useState(0)
-  const [x] = useState(() => new Animated.Value(0))
+  const [x] = useState(() => new Animated.Value(KNOB / 2))
   const reduceMotion = useReduceMotion()
+  const run = Math.max(1, w - KNOB) // the knob's centre travels inside the pill
+  const centre = (v: number) => KNOB / 2 + (v / 10) * run
+  const to = centre(value ?? 0)
   useEffect(() => {
-    if (value == null || !w) return
-    const to = (value / 10) * w
+    if (!w) return
     if (reduceMotion) x.setValue(to)
-    else Animated.spring(x, { toValue: to, useNativeDriver: true, friction: 9, tension: 90 }).start()
-  }, [value, w, x, reduceMotion])
+    else Animated.spring(x, { toValue: to, useNativeDriver: true, friction: 10, tension: 160 }).start()
+  }, [to, w, x, reduceMotion])
+
+  // Read from the touch's position on the pill, not the gesture's travel, so a
+  // responder rebuilt by a re-render mid-drag carries on where the finger is.
+  function at(locationX: number) {
+    if (!w) return
+    const v = Math.round(Math.max(0, Math.min(1, (locationX - KNOB / 2) / run)) * 100) / 10
+    if (v !== value) {
+      haptics.selection()
+      onChange(v)
+    }
+  }
+  const pan = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (e) => at(e.nativeEvent.locationX),
+    onPanResponderMove: (e) => at(e.nativeEvent.locationX),
+  })
+  const hue = value != null ? sc(value) : tc.inkTertiary
+
   return (
-    <View style={styles.rampWrap}>
-      <View style={styles.ramp} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        {Array.from({ length: 10 }, (_, i) => <View key={i} style={{ flex: 1, backgroundColor: scoreColor(i + 0.5) }} />)}
+    <View
+      accessibilityRole="adjustable"
+      accessibilityLabel="Score"
+      accessibilityValue={{ text: value != null ? value.toFixed(1) : 'none' }}
+    >
+      {/* The knob overhangs the track, so the touch area is the taller row. */}
+      <View style={styles.rail} onLayout={(e) => setW(e.nativeEvent.layout.width)} {...pan.panHandlers}>
+        <View style={[styles.track, { backgroundColor: tc.inset }]} pointerEvents="none">
+          {w > 0 && (
+            // A window that slides in from the left over a fixed scale, so the
+            // colours stay put and are uncovered rather than stretched.
+            <Animated.View
+              style={[styles.reveal, { width: w, opacity: value != null ? 1 : 0, transform: [{ translateX: Animated.add(x, -w) }] }]}
+            >
+              <Animated.View style={[styles.scale, { width: w, transform: [{ translateX: Animated.multiply(Animated.add(x, -w), -1) }] }]}>
+                {Array.from({ length: 10 }, (_, i) => <View key={i} style={{ flex: 1, backgroundColor: sc(i + 0.5) }} />)}
+              </Animated.View>
+            </Animated.View>
+          )}
+        </View>
+        {w > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.knob,
+              { backgroundColor: tc.raised, borderColor: hue, opacity: value != null ? 1 : 0.5 },
+              { transform: [{ translateX: Animated.add(x, -KNOB / 2) }] },
+            ]}
+          />
+        )}
       </View>
-      {value != null && w > 0 && (
-        <Animated.View style={[styles.rampDot, { borderColor: tc.ink, backgroundColor: tc.raised, transform: [{ translateX: x }] }]} />
-      )}
+      <View style={styles.ticks} pointerEvents="none">
+        {w > 0 && Array.from({ length: 11 }, (_, i) => (
+          <View key={i} style={[styles.tick, { left: centre(i) - 0.5, height: i % 2 ? 4 : 7, backgroundColor: tc.inkTertiary }]} />
+        ))}
+      </View>
+      <View style={styles.rampNums} pointerEvents="none">
+        {w > 0 && [0, 2, 4, 6, 8, 10].map((i) => (
+          <Text key={i} style={[styles.rampNum, { left: centre(i) - 10 }]}>{i}</Text>
+        ))}
+      </View>
     </View>
   )
 }
+
+const KNOB = 26
 
 const CLIP_SECONDS = 30
 
@@ -336,7 +402,7 @@ const WAVES = [0, 1, 2]
 
 /** The celebration out of the check, once per mount: sound waves to either
  *  side, a ring, and sparks. */
-function Burst({ color }: { color: string }) {
+function Burst({ color, half }: { color: string; half: number }) {
   const [t] = useState(() => new Animated.Value(0))
   useEffect(() => {
     Animated.timing(t, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start()
@@ -355,7 +421,7 @@ function Burst({ color }: { color: string }) {
             style={[styles.wave, {
               opacity: w.interpolate({ inputRange: [0, 0.1, 0.7, 1], outputRange: [0, 1, 0.8, 0] }),
               transform: [
-                { translateX: w.interpolate({ inputRange: [0, 1], outputRange: [side * 30, side * (54 + i * 14)] }) },
+                { translateX: w.interpolate({ inputRange: [0, 1], outputRange: [side * (half - 6), side * (half + 18 + i * 14)] }) },
                 { scaleX: side },
                 { scale: w.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1 + i * 0.25] }) },
               ],
@@ -368,7 +434,7 @@ function Burst({ color }: { color: string }) {
         )
       }))}
       <Animated.View
-        style={[styles.ring, { borderColor: color, opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.4] }) }] }]}
+        style={[styles.ring, { borderColor: color, opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scaleX: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + 36 / half] }) }, { scaleY: t.interpolate({ inputRange: [0, 1], outputRange: [1, 2] }) }] }]}
       />
       {Array.from({ length: count }, (_, i) => {
         const a = (i / count) * 2 * Math.PI + (i % 2) * 0.2
@@ -382,7 +448,8 @@ function Burst({ color }: { color: string }) {
                 backgroundColor: i % 4 === 0 ? color : BURST_COLORS[i % 3],
                 opacity: fade,
                 transform: [
-                  { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(a) * d] }) },
+                  // Thrown from the button's edge, so a wide button sprays from its ends.
+                  { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [Math.cos(a) * (half - 24), Math.cos(a) * (half - 24 + d)] }) },
                   { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(a) * d] }) },
                   { rotate: `${a + Math.PI / 2}rad` },
                   { scale: t.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.2, 1.2, 0.5] }) },
@@ -396,8 +463,8 @@ function Burst({ color }: { color: string }) {
   )
 }
 
-/** The button that finishes a track, in the score's colour (greyed until
- *  there is one). Pressed, it squashes, springs back past its size and sends
+/** The button that finishes a track: a rounded square like the keypad's keys,
+ *  sharing the row with Skip, in the score's colour (greyed until there is one). Pressed, it squashes, springs back past its size and sends
  *  out its sound waves and sparks, held a beat before the next track comes in
  *  so they're seen. Key it on the track so it resets. */
 export function CheckButton({ score, onCheck }: { score: number | null; onCheck: () => void }) {
@@ -406,11 +473,12 @@ export function CheckButton({ score, onCheck }: { score: number | null; onCheck:
   const reduceMotion = useReduceMotion()
   const [scale] = useState(() => new Animated.Value(1))
   const [burst, setBurst] = useState(0)
+  const [w, setW] = useState(120)
   const color = score != null ? sc(score) : tc.inset
   return (
-    <View style={styles.checkWrap}>
-      {burst > 0 && !reduceMotion && <Burst key={burst} color={color} />}
-      <Animated.View style={{ transform: [{ scale }] }}>
+    <View style={styles.checkWrap} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      {burst > 0 && !reduceMotion && <Burst key={burst} color={color} half={w / 2} />}
+      <Animated.View style={{ alignSelf: 'stretch', transform: [{ scale }] }}>
         <Pressable
           disabled={score == null || burst > 0}
           accessibilityRole="button"
@@ -419,14 +487,14 @@ export function CheckButton({ score, onCheck }: { score: number | null; onCheck:
             haptics.success()
             setBurst((b) => b + 1)
             if (!reduceMotion) {
-              scale.setValue(0.8)
+              scale.setValue(0.9)
               Animated.spring(scale, { toValue: 1, useNativeDriver: true, stiffness: 380, damping: 8 }).start()
             }
             setTimeout(onCheck, reduceMotion ? 0 : 420)
           }}
         >
           <View style={[styles.checkBtn, { backgroundColor: color }]}>
-            <Check size={28} color={score == null ? tc.inkMuted : '#fff'} strokeWidth={3} />
+            <Check size={24} color={score == null ? tc.inkMuted : '#fff'} strokeWidth={3} />
           </View>
         </Pressable>
       </Animated.View>
@@ -437,25 +505,31 @@ export function CheckButton({ score, onCheck }: { score: number | null; onCheck:
 const styles = StyleSheet.create({
   pad: { gap: 6 },
   padRow: { flexDirection: 'row', gap: 6 },
-  key: { flex: 1, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  keyText: { fontFamily: fonts.display, fontSize: 26, color: colors.ink },
+  key: { flex: 1, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  keyText: { fontFamily: fonts.display, fontSize: 28, color: colors.ink },
   catcher: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   readout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   score: { fontFamily: fonts.display, fontSize: 104, lineHeight: 118 },
   ghost: { opacity: 0.25 },
-  rampWrap: { height: 16, justifyContent: 'center' },
-  ramp: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
-  rampDot: { position: 'absolute', left: -8, width: 16, height: 16, borderRadius: 8, borderWidth: 3 },
+  rail: { height: 34, justifyContent: 'center' },
+  track: { height: 14, borderRadius: 7, overflow: 'hidden' },
+  reveal: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  scale: { flexDirection: 'row', height: '100%' },
+  knob: { position: 'absolute', top: (34 - KNOB) / 2, left: 0, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 4 },
+  ticks: { height: 8, marginTop: 2 },
+  tick: { position: 'absolute', top: 0, width: 1, borderRadius: 0.5, opacity: 0.55 },
+  rampNums: { height: 16, marginTop: 2 },
+  rampNum: { position: 'absolute', width: 20, textAlign: 'center', fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.inkTertiary, fontVariant: ['tabular-nums'] },
   streams: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginLeft: 4 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingRight: spacing.sm },
   bars: { flexDirection: 'row', alignItems: 'center', gap: 2.5, height: 16 },
   bar: { width: 3, height: 16, borderRadius: 1.5 },
   listenTime: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkTertiary, fontVariant: ['tabular-nums'] },
   slide: { flex: 1 },
-  checkWrap: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
-  checkBtn: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  burst: { position: 'absolute', width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 64, height: 64, borderRadius: 32, borderWidth: 3 },
+  checkWrap: { flex: 1, height: 48, justifyContent: 'center' },
+  checkBtn: { height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  burst: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12, borderWidth: 3 },
   spark: { position: 'absolute', width: 4, height: 12, borderRadius: 2 },
   dot: { position: 'absolute', width: 7, height: 7, borderRadius: 4 },
   wave: { position: 'absolute', width: 14, height: 44 },

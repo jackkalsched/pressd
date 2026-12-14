@@ -83,22 +83,30 @@ Each is described in its rule (`profiles-social.md`, `taste-overlap.md`); What's
 
 ## The rating screen's song step (`app/rate/[id].tsx`, `components/SongScorer.tsx`)
 
-Settled in a sandbox with Jack. Each track is its number, title and runtime, a listen button (the
-track's 30-second preview: `lib/clips.ts` asks the iTunes Search API from the phone on the first
-press, matched by `normalizeTrackTitle` then artist then album; played by `expo-audio`, even with
-the ringer off; play / pause, a moving equaliser and the time left; greyed when there's no clip;
-stops when the track leaves), Spotify / Apple Music
+Settled in a sandbox with Jack. Under the progress bar, "Up next · {title}" (the next track to rate,
+past carried ones; "the album" on the last). Each track is its title (no track number: its line is
+kept blank so nothing moves; over `LONG_TITLE` 17 characters the title drops 32 → 24pt, two lines
+at most) and runtime, a listen button (the track's 30-second preview: `lib/clips.ts` asks the
+iTunes Search API from the phone on the first press, matched by `normalizeTrackTitle` then artist
+then album; played by `expo-audio`, even with the ringer off; play / pause, a moving equaliser and
+the time left; greyed when there's no clip; stops when the track leaves), Spotify / Apple Music
 links (outlined 26pt marks with 44pt tap areas; a search by title and artist, universal links), and
-the score typed on an in-app keypad (`Keypad`; the system keyboard never shows; a hardware keyboard
-types through the hidden `KeyCatcher`, Return moves on). An empty score is a ghosted `0.0`. The score
-sits centred between the links and the 0–10 ramp. Below: the track list, back one, Skip, and the
-**check**, the only way forward (no swipe, no Next button; Jack's decision): in the score's colour,
-pressed it squashes, sends sound waves and sparks out and buzzes `success`, and 0.42s later the next
-track slides in from the right (`makeSlider`; back slides the other way) with a motion-blur trail of
-fading copies (`SlidingTrack`; no blur library). Skip moves straight on, no mark. No running average
-on the screen (Jack's decision): it's a line at the top of the track sheet, beside every track's score
-and Delete album. The cloud icon is Save draft and exit; autosave runs regardless. Reduce Motion
-drops the slide, burst and pops. The album factors and review keep the system keyboard.
+the score typed on an in-app keypad (`Keypad`, 60pt keys whose outer bottom corners follow the
+screen, lifted clear of the home indicator; the system keyboard never shows; a hardware keyboard
+types through the hidden `KeyCatcher`, Return moves on). An empty score is a ghosted `0.0`, centred
+above the slider (`ScoreRamp`): a slim track uncovering the red-to-green scale up to a knob ringed
+in the score's colour, ticks at each whole number and 0, 2 … 10 beneath; dragged or tapped it sets
+the score in tenths with a tick per step. **The screen has no edge swipe back** (`_layout.tsx`
+`gestureEnabled: false`), so a drag can't leave the rating; the back arrow does. Below: the track
+list, back one, then Skip and the **check** splitting the rest of the row. The check is the only
+way forward (no swipe, no Next button; Jack's decision): a rounded square like the keys, in the
+score's colour; pressed it squashes, sends sound waves from its ends, a ring and sparks, buzzes
+`success`, and 0.42s later the next track slides in from the right (`makeSlider`; back slides the
+other way) with a motion-blur trail of fading copies (`SlidingTrack`; no blur library). Skip moves
+straight on, no mark. No running average on the screen (Jack's decision): it's a line at the top of
+the track sheet, beside every track's score and Delete album. The cloud icon is Save draft and
+exit; autosave runs regardless. Reduce Motion drops the slide, burst and pops. The album factors
+and review keep the system keyboard.
 
 ## The rating reveal (`components/RatingReveal.tsx`, `components/CoverFlight.tsx`, `lib/coverFlight.ts`)
 

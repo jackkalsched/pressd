@@ -20,7 +20,7 @@ import {
   View,
 } from 'react-native'
 import VinylSpinner from '../../components/VinylSpinner'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Image } from 'expo-image'
@@ -108,6 +108,9 @@ const FACTORS = [
 // Long enough that typing "8.5" is one write rather than three, short enough
 // that putting the phone down mid-album has already saved.
 const AUTOSAVE_DELAY_MS = 1200
+// Past this many characters a track title wraps at 32pt on a 6.1" phone, so it
+// drops to 24 to leave the score room above the slider.
+const LONG_TITLE = 17
 
 /** Keep only digits and a single decimal point, capped at 10. */
 function cleanScoreText(text: string): string {
@@ -294,6 +297,8 @@ export default function RatingScreen() {
 
   // The track slides out to the left and the next comes in from the right.
   const reduceMotion = useReduceMotion()
+  // The screen keeps its bottom edge for the keypad, lifted clear of the home indicator.
+  const insets = useSafeAreaInsets()
   const [slider] = useState(makeSlider)
   useEffect(() => { slider.setReduce(reduceMotion) }, [slider, reduceMotion])
 
@@ -643,8 +648,10 @@ export default function RatingScreen() {
   const trackContent = song ? (
     <>
       <View style={styles.trackBlock}>
-        <Text style={styles.trackEyebrow}>TRACK {song.trackNumber ?? idx + 1}</Text>
-        <Text style={styles.trackTitle} numberOfLines={2}>{song.title}</Text>
+        {/* The track number's line, left empty (Jack's decision) so the title stays put. */}
+        <Text style={[styles.trackEyebrow, { opacity: 0 }]} accessibilityElementsHidden importantForAccessibility="no"> </Text>
+        {/* A title long enough to wrap drops a size, so two lines don't push the score onto the slider. */}
+        <Text style={[styles.trackTitle, song.title.length > LONG_TITLE && styles.trackTitleLong]} numberOfLines={2}>{song.title}</Text>
         {runtime(song.durationMs) && <Text style={styles.trackMeta}>{runtime(song.durationMs)}</Text>}
         <View style={styles.listenRow}>
           <ListenButton key={song.id} title={song.title} artist={album.artist} album={album.albumName} />
@@ -656,7 +663,7 @@ export default function RatingScreen() {
         <View style={styles.readoutRoom}>
           <ScoreReadout text={drafts[idx] ?? ''} />
         </View>
-        <ScoreRamp value={scores[idx]} />
+        <ScoreRamp value={scores[idx]} onChange={(v) => setDraftAt(idx, v === 10 ? '10' : v.toFixed(1))} />
         {/* Where a prefilled score came from. Gone once edited. */}
         {carried.has(idx) && song.carriedFromAlbumName ? (
           <View style={styles.carryRow}>
@@ -720,11 +727,16 @@ export default function RatingScreen() {
           </View>
           <Text style={styles.progressText}>{done} / {sortedSongs.length}</Text>
         </View>
+        {phase === 'tracks' && song ? (
+          <Text style={styles.upNext} numberOfLines={1}>
+            Up next · {nextIdx !== -1 ? sortedSongs[nextIdx].title : 'the album'}
+          </Text>
+        ) : null}
 
         {phase === 'tracks' && song ? (
           <>
             <SlidingTrack slider={slider}>{trackContent}</SlidingTrack>
-            <View style={styles.bottom}>
+            <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom - 6, spacing.sm) }]}>
               <View style={styles.actions}>
                 <Pressable style={[styles.iconBtn, { borderColor: tc.border }]} onPress={() => setListOpen(true)} accessibilityLabel="Jump to a track">
                   <ListMusic size={20} color={tc.inkSecondary} />
@@ -740,7 +752,6 @@ export default function RatingScreen() {
                 <Pressable style={[styles.skipBtn, { borderColor: tc.border }]} onPress={onSkip}>
                   <Text style={styles.skipBtnText}>Skip</Text>
                 </Pressable>
-                <View style={{ flex: 1 }} />
                 <CheckButton key={idx} score={scores[idx]} onCheck={advance} />
               </View>
               <Keypad onKey={keyTrack} />
@@ -1027,17 +1038,18 @@ const styles = StyleSheet.create({
   progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.inset, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: colors.green, borderRadius: 3 },
   progressText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkTertiary },
+  upNext: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.inkTertiary, paddingHorizontal: spacing.lg, marginTop: 6 },
 
   content: { paddingHorizontal: spacing.lg, paddingBottom: 60 },
 
   trackBlock: { alignItems: 'center', paddingHorizontal: spacing.lg },
   listenRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
-  scoreBlock: { flex: 1, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
+  scoreBlock: { flex: 1, paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
   readoutRoom: { flex: 1, justifyContent: 'center' },
   bottom: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
   iconBtn: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  skipBtn: { height: 48, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  skipBtn: { flex: 1, height: 48, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   skipBtnText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.inkSecondary },
   off: { opacity: 0.4 },
 
@@ -1052,6 +1064,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   trackTitle: { fontFamily: fonts.displayBlack, fontSize: 32, color: colors.ink, textAlign: 'center', marginTop: 6 },
+  trackTitleLong: { fontSize: 24 },
   trackMeta: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.inkTertiary, textAlign: 'center', marginTop: 6 },
 
 

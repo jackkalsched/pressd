@@ -177,7 +177,9 @@ function RootNavigator() {
         <Stack.Screen name="bins/index" />
         <Stack.Screen name="bins/[slug]" />
         <Stack.Screen name="first-album" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="rate/[id]" />
+        {/* No edge swipe out: the score bar is dragged sideways, and a slip would
+            leave the rating. The back arrow still leaves (autosave keeps it). */}
+        <Stack.Screen name="rate/[id]" options={{ gestureEnabled: false, fullScreenGestureEnabled: false }} />
         <Stack.Screen name="album/[id]" />
         <Stack.Screen name="friend/[id]" />
         <Stack.Screen name="artist/[name]" />
