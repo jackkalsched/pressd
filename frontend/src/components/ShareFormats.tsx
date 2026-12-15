@@ -56,7 +56,9 @@ function BlurredCover({ album, dark = false, wash = 0.62 }: { album: Album; dark
   return (
     <>
       <div style={{ position: 'absolute', inset: 0, background: dark ? '#1c1917' : CREAM }} />
-      {blurred && <img src={blurred} alt="" style={{ position: 'absolute', inset: '-20%', width: '140%', height: '140%', objectFit: 'cover' }} />}
+      {/* maxWidth: Tailwind's base caps every img at 100%, which left the
+          overscan 20% short of the card's right edge. */}
+      {blurred && <img src={blurred} alt="" style={{ position: 'absolute', left: '-20%', top: '-20%', width: '140%', height: '140%', maxWidth: 'none', objectFit: 'cover' }} />}
       <div style={{ position: 'absolute', inset: 0, background: dark ? 'rgba(20,18,17,0.45)' : `rgba(247,245,242,${wash})` }} />
     </>
   )

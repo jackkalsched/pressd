@@ -49,7 +49,7 @@ import {
   type Album,
   type Song,
 } from '@pressd/shared/types'
-import { seedDrafts, firstOpenIndex, canJumpTo, nextTrackIndex } from '@pressd/shared/rating'
+import { seedDrafts, firstOpenIndex, canJumpTo, nextTrackIndex, typeKey } from '@pressd/shared/rating'
 import { useAuth } from '../../lib/auth'
 import ShareCard from '../../components/ShareCard'
 import { PEOPLE_SHEET_KEY } from '../../lib/peopleSheet'
@@ -64,7 +64,7 @@ import { useRecalibrationMessage } from '@pressd/shared/hooks/useRecalibration'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, useScoreColor, pageAlpha, scoreColor } from '../../theme/tokens'
 import {
   CheckButton, KeyCatcher, Keypad, ListenButton, ScoreRamp, ScoreReadout, SlidingTrack, StreamLinks,
-  makeSlider, parseScore, stopClips, typeKey, useReduceMotion,
+  makeSlider, parseScore, stopClips, useReduceMotion,
 } from '../../components/SongScorer'
 
 const DANGER = '#b91c1c'

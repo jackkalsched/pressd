@@ -96,10 +96,18 @@ outrun the window.
   (mobile's card: every rater on one 5–10 line, then each score and review; the title opens your copy).
 - On someone's copy of a record you don't own, both apps offer Rate it yourself and Add to Library
   (decided from `viewer_copy`).
-- `RatingScreen` is mobile's flow (one track at a time with `canJumpTo`, factors or a finish step
-  for EPs, the review, autosave, `TopSongTiebreak`, the share card); the desktop difference is a rail
-  holding the running average and tracklist. While a rating settles it shows the large spinner over
-  `useRecalibrationMessage`; neither platform shows that wait for a single (`isSong`).
+- `RatingScreen` is mobile's flow (one track at a time with `canJumpTo`, the album factors on one
+  screen or a finish step for EPs, the review, autosave, `TopSongTiebreak`, the share card), with
+  iPhone's controls in `components/SongScorer.tsx`: the clip (`ListenButton`, an `Audio` element;
+  `lib/clips.ts` stops it on the check or Skip), Spotify / Apple Music links, a ghosted 0.0, the
+  dragged `ScoreRamp`, Skip and the check (`CheckButton`, its burst in `index.css`'s `check-*`), and
+  the factor rows' pulsing stroke (`factor-pulse`). Scores are typed on the page's keyboard
+  (`typeKey`; Return moves on) and, below `lg`, the `Keypad`. The track count is the position, with
+  "Up next" under it. The desktop difference is a rail holding the tracklist, unboxed, with the running
+  average and "on pace for your top / bottom N%" as a tally under it, level with Skip (never on the
+  stage, Jack's decision). Delete album is the trash icon beside Save, behind a confirm. While a rating settles it shows the large spinner over
+  `useRecalibrationMessage`; neither platform shows that wait for a single (`isSong`). The review's
+  Submit / Update is the check too (`CheckButton` with a label), in the projected final's colour.
   **Gap:** iPhone replaces that wait on a first pass with the rating reveal (`mobile/CLAUDE.md`,
   `GET /discover/reveal/{id}`); web has no reveal yet. iPhone also asks about a tied favourite before
   saving and skips the album refetch after; web still asks after the save (a second `PATCH`) and refetches.
@@ -146,8 +154,6 @@ and a shared-client wrapper.
 - **Compare:** `fetchRankedSongs` is mobile-only.
 - **Artist page:** web shows the artist photo (`fetchArtistImage`) only in search's artist rows.
 - **Threads:** web's thread doesn't preview a post's first reply under it.
-- **Rating:** web's track step has no Spotify / Apple Music links (iPhone's `StreamLinks`, a search by
-  title and artist).
 
 Not gaps: push registration and notification preferences (no web push), What's new (Jack's decision),
 contacts matching (no address book on web), `fetchMe` / `fetchProfile` / `fetchUsers` (web reaches the

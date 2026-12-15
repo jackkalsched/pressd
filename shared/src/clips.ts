@@ -1,12 +1,12 @@
-// A track's 30-second preview, for the rating screen's listen button
-// (components/SongScorer.tsx). Asked of the iTunes Search API straight from the
-// phone, on the first press only: no key, Apple's CDN serves the clip, and each
-// phone's requests count against its own rate limit rather than the server's
+// A track's 30-second preview, for the listen button on both apps' rating
+// screens. Asked of the iTunes Search API straight from the
+// device, on the first press only: no key, Apple's CDN serves the clip, and each
+// device's requests count against its own rate limit rather than the server's
 // one address. Matched on the track title key (normalizeTrackTitle, the one the
 // backend uses), preferring the same artist and then the same album.
 // shortcut: a title search, not the exact recording; key on the track's
 // iTunes id once the catalog lookup stores one per song.
-import { normalizeTitle, normalizeTrackTitle } from '@pressd/shared/albumSearch'
+import { normalizeTitle, normalizeTrackTitle } from './albumSearch'
 
 interface ItunesSong {
   trackName?: string

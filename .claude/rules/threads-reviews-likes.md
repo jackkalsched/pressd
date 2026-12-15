@@ -76,7 +76,8 @@ aren't fetched at all; the server enforces it independently of the client.
   the thread's record (score, factors, every song, review) to anyone past `thread_access`. Keyed on a
   post, not a user id, so only people who have spoken in the room can be looked up, and only for that
   record. Both clients show it as *Full review* on posts and replies (`FullReviewModal` /
-  `FullReviewSheet`, over `fetchPostAuthorRating`).
+  `FullReviewSheet`, over `fetchPostAuthorRating`); on web the post's review icon opens it in one
+  click.
 - **The one exception: the locked room seen through the glass** (`GET /threads/preview`,
   `discussions.thread_preview`, Jack's request). Any signed-in caller gets the room's
   `PREVIEW_POSTS` (3) most popular top-level **reviews** (`kind` review; `popular` order, then all-time
@@ -159,9 +160,11 @@ is these copy comments (`fetchComments` / `postComment`), not a thread.
   in each app). The heart stays the like and the up-vote; a reaction orders and counts nothing else.
   Any single emoji (Jack, December 2026): the picker leads with a quick palette of three, 🔥 👍 😭
   (`backend/reactions.py` `REACTIONS`, restated in `shared/src/types.ts`: change both) and ends in
-  a "+" that turns the pill into a field; the first emoji typed is given (`firstEmoji` in
-  `shared/src/types.ts`). On iPhone that's the system keyboard (RN can't open iOS's emoji keyboard
-  directly, so it's the globe key), on web the OS emoji picker or a paste. The server's gate is
+  a "+". On iPhone it turns the pill into a field for the system keyboard (RN can't open iOS's emoji
+  keyboard directly, so it's the globe key; the first emoji typed is given, `firstEmoji` in
+  `shared/src/types.ts`). On web it opens an emoji picker with search (`emoji-picker-react`, pinned
+  exactly, loaded on first open; a page can't open the OS picker), on whichever side of the row
+  has room; the pick still passes `firstEmoji`. The server's gate is
   `is_emoji` (one emoji by shape, ≤16 code points, never text); `firstEmoji` restates its pattern:
   change both. One `postreaction` row per person, post and emoji, so one person may give several,
   and giving one again takes it back. `POST /posts/{id}/react` toggles and answers the post's

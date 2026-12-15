@@ -1,29 +1,31 @@
 // Rating flow — one song at a time, the way mobile's rate/[id].tsx does it.
-// Each track gets the stage to itself: title, runtime, a typed score, a colour
-// ramp, and Next / Skip. After the last track the four album factors are rated
-// (skipped for EPs), then an optional review, then submitting writes everything,
-// asks about a tied top song if there is one, and surfaces the share card.
+// Each track gets the stage to itself: title, runtime, its 30-second clip and
+// Spotify / Apple Music links, the score (typed on the keyboard or the keypad,
+// or dragged on the slider), and the check that moves on (components/
+// SongScorer.tsx). After the last track the four album factors share one
+// screen (an EP gets a finish step), then an optional review, then submitting
+// writes everything, asks about a tied top song if there is one, and surfaces
+// the share card.
 //
 // This replaced a page that laid the whole tracklist out as a form. That form
 // honoured the unlock rule by greying rows, but it still put the album's end in
 // view from the first track — and the one-at-a-time constraint is the product
-// (CLAUDE.md). The desktop adaptation is the rail: what mobile keeps behind a
-// list button and below the fold (running average, the tracklist, where you
-// stand) sits beside the stage, because a desktop window has the room.
+// (CLAUDE.md). The desktop adaptation is the rail: the tracklist mobile keeps
+// behind a list button sits beside the stage. The running average is a line at
+// the top of that list, never on the stage (Jack's decision, as on iPhone).
 //
 // Songs unlock in track order on the first pass only. Anything already scored
 // or skipped can be revisited, and a rated album is editable anywhere.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, ListMusic, Lock, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CloudUpload, ListMusic, Lock, Trash2, X } from 'lucide-react'
 import {
   fetchAlbum, fetchAlbums, batchRateSongs, updateAlbum, fetchFactorStats, fetchFactorWeights,
   publishThoughts, setTopSong, deleteAlbum,
 } from '../api'
 import {
-  computeAlbumScore, songScoreColor, tiedTopSongs, libraryPercentileLabel,
-  BANG_THRESHOLD, SKIP_THRESHOLD, EP_MAX_TRACKS, SINGLE_MAX_TRACKS, isUnreleased,
+  computeAlbumScore, songScoreColor, tiedTopSongs, libraryPercentileLabel, EP_MAX_TRACKS, SINGLE_MAX_TRACKS, isUnreleased,
 } from '../types'
 import type { Song, Album } from '../types'
 import ShareCardModal from '../components/ShareCard'
@@ -33,7 +35,9 @@ import { useUser } from '../context/UserContext'
 import { useRecalibrationMessage } from '@pressd/shared/hooks/useRecalibration'
 import CoverImg from '../components/CoverImg'
 import { coverUrl } from '@pressd/shared/covers'
-import { seedDrafts, firstOpenIndex, canJumpTo, nextTrackIndex } from '@pressd/shared/rating'
+import { seedDrafts, firstOpenIndex, canJumpTo, nextTrackIndex, typeKey } from '@pressd/shared/rating'
+import { CheckButton, Keypad, ListenButton, ScoreRamp, StreamLinks } from '../components/SongScorer'
+import { stopClips } from '../lib/clips'
 import VinylSpinner from '../components/VinylSpinner'
 import { useTracklistFill } from '../lib/useTracklistFill'
 import { localDay } from '../lib/upcoming'
@@ -64,34 +68,6 @@ function RecalibratingOverlay() {
   )
 }
 
-/** A number that eases to its new value instead of jumping. */
-function useCountUp(target: number | null, duration = 550) {
-  const [display, setDisplay] = useState(0)
-  const raf = useRef<number | undefined>(undefined)
-  const from = useRef(0)
-  useEffect(() => {
-    if (target === null) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    cancelAnimationFrame(raf.current!)
-    if (reduced) {
-      raf.current = requestAnimationFrame(() => { setDisplay(target); from.current = target })
-      return
-    }
-    const start = from.current
-    const t0 = performance.now()
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / duration)
-      const e = 1 - Math.pow(1 - p, 3)
-      const v = start + (target - start) * e
-      setDisplay(v); from.current = v
-      if (p < 1) raf.current = requestAnimationFrame(tick)
-    }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current!)
-  }, [target, duration])
-  return display
-}
-
 const FACTORS = [
   { key: 'theme', label: 'Theme / Cohesion', desc: 'Strength and cohesion of the central idea' },
   { key: 'replay', label: 'Replay Value', desc: 'How replayable the album is' },
@@ -99,6 +75,9 @@ const FACTORS = [
   { key: 'distinctness', label: 'Distinctness', desc: 'Originality and genre-bending' },
 ] as const
 type FactorKey = typeof FACTORS[number]['key']
+
+// Past this many characters a title drops a size, so it stays off the score.
+const LONG_TITLE = 17
 
 // Long enough that typing "8.5" is one write rather than three, short enough
 // that closing the tab mid-album has already saved. Same as mobile.
@@ -128,9 +107,6 @@ function runtime(ms?: number | null): string | null {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
-function stagger(i: number): CSSProperties {
-  return { '--i': i } as CSSProperties
-}
 
 export default function RatingScreen() {
   const { id } = useParams()
@@ -165,14 +141,13 @@ export default function RatingScreen() {
     enabled: userId > 0,
     staleTime: 5 * 60 * 1000,
   })
-  // For "on pace for a top-N album". Shared cache with the onboarding gate and
-  // Stats, so this is usually free.
+  // For "on pace for your top / bottom N%". Shared cache with the onboarding
+  // gate and Stats, so this is usually free.
   const { data: ratedAlbums = [] } = useQuery({
     queryKey: ['albums', 'rated', userId],
     queryFn: () => fetchAlbums({ status: 'rated', userId }),
     enabled: userId > 0,
   })
-
   const sortedSongs = useMemo(
     () => (album ? [...album.songs].sort((a, b) => (a.trackNumber ?? 0) - (b.trackNumber ?? 0)) : []),
     [album],
@@ -196,7 +171,10 @@ export default function RatingScreen() {
   const [factorText, setFactorText] = useState<Record<FactorKey, string>>({
     theme: '', replay: '', production: '', distinctness: '',
   })
+  // The album factor the keyboard and keypad type into.
+  const [fAt, setFAt] = useState(0)
   const [listOpen, setListOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [shareAlbum, setShareAlbum] = useState<Album | null>(null)
   // Held between submitting and the share card: the album whose top score two
@@ -241,9 +219,6 @@ export default function RatingScreen() {
 
   const withScores = scores.filter((s): s is number => s !== null)
   const runningAvg = withScores.length ? withScores.reduce((a, b) => a + b, 0) / withScores.length : null
-  const bangs = withScores.filter((s) => s >= BANG_THRESHOLD).length
-  const skips = withScores.filter((s) => s < SKIP_THRESHOLD).length
-  const done = scores.filter((s, i) => s !== null || skipped.has(i)).length
 
   const songsComplete = drafts.length > 0 && drafts.every((t, i) => parseScore(t) !== null || skipped.has(i))
   const factorsComplete =
@@ -262,19 +237,6 @@ export default function RatingScreen() {
             factorWeights?.points,
           )
       : null
-
-  // Where this album would land in the library if it finished at the running
-  // avg, as a percentile. Needs a library of ten for the number to mean much.
-  const pace = useMemo(() => {
-    if (runningAvg == null || ratedAlbums.length < 10) return null
-    const others = ratedAlbums.filter((a) => a.id !== albumId && a.score != null).map((a) => a.score!)
-    return libraryPercentileLabel(runningAvg, others)
-  }, [runningAvg, ratedAlbums, albumId])
-
-  // The rail's headline: the projected final once it can be computed, the
-  // running song average until then.
-  const headline = previewScore ?? runningAvg
-  const shownHeadline = useCountUp(headline)
 
   function uncarry(i: number) {
     if (!carried.has(i)) return
@@ -314,6 +276,7 @@ export default function RatingScreen() {
   const nextIdx = nextTrackIndex(idx, sortedSongs.length, carried)
 
   function advance() {
+    stopClips()
     setDir('next')
     if (nextIdx !== -1) setIdx(nextIdx)
     else setPhase('factors')
@@ -323,6 +286,16 @@ export default function RatingScreen() {
     if (parseScore(drafts[idx] ?? '') === null) return
     advance()
   }
+
+  // One key on the current score, from the keyboard or the keypad: a digit
+  // that can't extend it starts a new one (typeKey, shared with mobile).
+  function keyTrack(k: string) {
+    setDraftAt(idx, typeKey(drafts[idx] ?? '', k))
+  }
+  function setFactor(i: number, text: string) {
+    setFactorText((prev) => ({ ...prev, [FACTORS[i].key]: cleanScoreText(text) }))
+  }
+  const keyFactor = (k: string) => setFactor(fAt, typeKey(factorText[FACTORS[fAt].key], k))
 
   function onSkip() {
     uncarry(idx)
@@ -468,13 +441,36 @@ export default function RatingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot, album, initialized, isEditing, submit.isPending, submit.isSuccess, saveDraft.isPending, remove.isPending, tiebreak, shareAlbum])
 
-  // Escape closes the tracklist sheet.
+  // Typing anywhere on the page scores the track or factor on screen; Return
+  // moves on. A field (the review) keeps its own keys.
   useEffect(() => {
-    if (!listOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setListOpen(false) }
+    const typing = phase === 'tracks' || (phase === 'factors' && !isEP)
+    if (!typing || listOpen || confirmDelete) return
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return
+      const k = /^[0-9.]$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : e.key === 'Enter' ? 'enter' : null
+      if (!k) return
+      e.preventDefault()
+      if (phase === 'tracks') {
+        if (k === 'enter') onNext()
+        else keyTrack(k)
+      } else if (k === 'enter') {
+        if (fAt < FACTORS.length - 1) setFAt(fAt + 1)
+        else if (canSubmit) setPhase('review')
+      } else keyFactor(k)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // Escape closes the tracklist sheet or the delete question.
+  useEffect(() => {
+    if (!listOpen && !confirmDelete) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setListOpen(false); setConfirmDelete(false) } }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [listOpen])
+  }, [listOpen, confirmDelete])
 
   if (tiebreak) {
     const tied = tiedTopSongs(tiebreak)
@@ -563,61 +559,33 @@ export default function RatingScreen() {
   const busy = submit.isPending || saveDraft.isPending || remove.isPending
   const song = sortedSongs[idx]
   const currentScore = parseScore(drafts[idx] ?? '')
-  const isLast = nextIdx === -1
 
   // ── Pieces shared by the stage (narrow) and the rail (wide) ────────────────
 
-  const chips = (
-    <div className="flex gap-1 mt-3">
-      {sortedSongs.map((s, i) => {
-        const v = scores[i]
-        const open = reach(i, idx)
-        return (
-          <button
-            key={s.id}
-            onClick={() => open && goTo(i)}
-            disabled={!open}
-            title={`${s.trackNumber ?? i + 1}. ${s.title}${v != null ? ` — ${v.toFixed(1)}` : skipped.has(i) ? ' — skipped' : ''}`}
-            aria-label={
-              `Track ${s.trackNumber ?? i + 1}, ${s.title}` +
-              (v != null ? `, scored ${v.toFixed(1)}` : skipped.has(i) ? ', skipped' : i === idx ? ', rating now' : ', locked')
-            }
-            className={`flex-1 h-2.5 rounded-full transition-[background-color,box-shadow,transform] duration-300 ${open ? 'cursor-pointer hover:scale-y-150' : 'cursor-default'}`}
-            style={{
-              background: v != null ? songScoreColor(v) : 'var(--c-ece6dc)',
-              boxShadow: i === idx && phase === 'tracks' ? '0 0 0 2px #f9f8f6, 0 0 0 3.5px #2d6a4f' : undefined,
-            }}
-          />
-        )
-      })}
-    </div>
-  )
+  const upNext = nextIdx === -1 ? 'the album' : sortedSongs[nextIdx]?.title
+  const trackPos = phase === 'tracks' ? idx + 1 : sortedSongs.length
 
-  const runCard = (
-    <div className="rounded-2xl border border-(--c-e8e2d9) bg-(--c-fff)/70 p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="m-0 text-[10px] font-bold tracking-[0.14em] text-(--c-2d6a4f)">
-            {previewScore != null ? 'PROJECTED FINAL' : 'RUNNING AVG'}
-          </p>
-          <p
-            className="m-0 mt-1 font-display text-[44px] font-bold leading-none tabular-nums"
-            style={{ color: headline != null ? songScoreColor(headline) : 'var(--c-c8c0b4)' }}
-          >
-            {headline != null ? shownHeadline.toFixed(2) : '—'}
-          </p>
-        </div>
-        <div className="text-right text-[12px] text-(--c-8a7f72) leading-[1.7] pt-1">
-          <p className="m-0">{bangs} bang{bangs === 1 ? '' : 's'} · {skips} skip{skips === 1 ? '' : 's'}</p>
-          {album.predictedScore != null && <p className="m-0">predicted {album.predictedScore.toFixed(2)}</p>}
-          {pace != null && <p className="m-0">on pace for {pace}</p>}
-        </div>
-      </div>
-      {chips}
+  // Where the album would land in the library at the running average. Needs
+  // a library of ten for the number to mean much.
+  const others = ratedAlbums.filter((a) => a.id !== albumId && a.score != null).map((a) => a.score!)
+  const pace = runningAvg != null && others.length >= 10 ? libraryPercentileLabel(runningAvg, others) : null
+
+  // The tally under the tracklist, like a receipt's total: the running
+  // average and where it would land in the library.
+  const tally = (
+    <div className="flex items-baseline justify-between gap-3 border-t border-(--c-e2dbd0) pt-2.5 text-[13px] text-(--c-8a7f72)">
+      <span>
+        Average{' '}
+        <span className="font-display text-[15px] font-bold tabular-nums" style={{ color: runningAvg != null ? songScoreColor(runningAvg) : undefined }}>
+          {runningAvg != null ? runningAvg.toFixed(2) : '—'}
+        </span>
+      </span>
+      {pace && <span>on pace for your {pace}</span>}
     </div>
   )
 
   const trackList = (
+    <>
     <ol className="m-0 p-0 list-none">
       {sortedSongs.map((s, i) => {
         const v = scores[i]
@@ -653,6 +621,7 @@ export default function RatingScreen() {
         )
       })}
     </ol>
+    </>
   )
 
   return (
@@ -664,7 +633,7 @@ export default function RatingScreen() {
       {album.albumArtUrl && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[420px] opacity-[0.22] fade-in"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[520px] opacity-[0.34] fade-in"
           style={{
             // Blurred 70px: a small image is all it needs.
             backgroundImage: `url(${coverUrl(album.albumArtUrl, 120)})`,
@@ -696,36 +665,60 @@ export default function RatingScreen() {
           </div>
           <div className="flex-1 hidden lg:block" />
           <button
+            onClick={() => setConfirmDelete(true)}
+            disabled={busy}
+            aria-label="Delete album"
+            title="Delete album"
+            className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-(--c-b91c1c)/8 disabled:opacity-40"
+            style={{ color: DANGER }}
+          >
+            {remove.isPending ? <VinylSpinner size={18} /> : <Trash2 size={20} />}
+          </button>
+          <button
             onClick={() => { setError(null); saveDraft.mutate() }}
             disabled={busy}
-            className="text-[13.5px] font-semibold text-(--c-2d6a4f) hover:text-(--c-245c43) px-3 py-1.5 rounded-lg hover:bg-(--c-2d6a4f)/8 disabled:opacity-40 flex items-center gap-1.5"
+            aria-label="Save draft"
+            title="Save draft"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-(--c-2d6a4f) hover:bg-(--c-2d6a4f)/8 disabled:opacity-40"
           >
-            {saveDraft.isPending && <VinylSpinner size={15} />}
-            {saveDraft.isPending ? 'Saving…' : 'Save draft'}
+            {saveDraft.isPending ? <VinylSpinner size={18} /> : <CloudUpload size={22} />}
           </button>
         </div>
 
-        {/* ── Progress ──────────────────────────────────────────────── */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="flex-1 h-1.5 rounded-full bg-(--c-e8e2d9) overflow-hidden">
-            <div
-              className="h-full rounded-full bg-(--c-green-fill) transition-[width] duration-500 ease-out"
-              style={{ width: `${(done / Math.max(1, sortedSongs.length)) * 100}%` }}
-            />
+        {/* ── Progress: the track on screen, not how many have scores ── */}
+        {!(phase === 'factors' && !isEP) && (
+          <div className="mb-8">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-1.5 rounded-full bg-(--c-e8e2d9) overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-(--c-green-fill) transition-[width] duration-500 ease-out"
+                  style={{ width: `${(trackPos / Math.max(1, sortedSongs.length)) * 100}%` }}
+                />
+              </div>
+              <span className="text-[12px] font-medium text-(--c-8a7f72) tabular-nums">{trackPos} / {sortedSongs.length}</span>
+            </div>
+            {phase === 'tracks' && upNext && (
+              <p className="m-0 mt-2 text-[12.5px] text-(--c-8a7f72) truncate">Up next · {upNext}</p>
+            )}
           </div>
-          <span className="text-[12px] font-medium text-(--c-8a7f72) tabular-nums">{done} / {sortedSongs.length}</span>
-        </div>
+        )}
 
         <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-10 xl:gap-16">
           {/* ── Stage ─────────────────────────────────────────────── */}
           <main className="min-w-0">
-            <div className="max-w-[640px] mx-auto lg:pt-6">
+            <div className="max-w-[640px] mx-auto">
               {phase === 'tracks' && song ? (
-                <div key={`t${idx}`} className={dir === 'next' ? 'slide-next' : 'slide-prev'}>
-                  <p className="m-0 text-center text-[11px] font-bold tracking-[0.16em] text-(--c-a8998a)">
-                    TRACK {song.trackNumber ?? idx + 1}
-                  </p>
-                  <h1 className="m-0 mt-2 text-center font-title text-[34px] md:text-[44px] leading-tight font-bold text-(--c-1c1917) break-words">
+                <div
+                  key={`t${idx}`}
+                  // On a wide window the stage runs as tall as the rail, so Skip and the
+                  // check sit level with the rail's foot, the tally under its tracklist.
+                  className={`${dir === 'next' ? 'slide-next' : 'slide-prev'} lg:flex lg:flex-col lg:min-h-[calc(100vh-244px)]`}
+                >
+                  <h1
+                    className={`m-0 mt-2 text-center font-title leading-tight font-bold text-(--c-1c1917) break-words line-clamp-2 ${
+                      song.title.length > LONG_TITLE ? 'text-[28px] md:text-[34px]' : 'text-[34px] md:text-[44px]'
+                    }`}
+                  >
                     {song.title}
                   </h1>
                   {runtime(song.durationMs) && (
@@ -733,18 +726,22 @@ export default function RatingScreen() {
                       {runtime(song.durationMs)}
                     </p>
                   )}
+                  <div className="mt-3 flex items-center justify-center gap-3">
+                    <ListenButton key={song.id} title={song.title} artist={album.artist} album={album.albumName} />
+                    <StreamLinks title={song.title} artist={album.artist} />
+                  </div>
 
-                  <ScoreField
-                    value={drafts[idx] ?? ''}
-                    onChange={(t) => setDraftAt(idx, t)}
-                    onEnter={onNext}
-                    label={skipped.has(idx) ? 'SKIPPED' : 'YOUR SCORE'}
-                  />
-                  <ScoreScale value={currentScore} />
+                  {/* Wide windows: the score centred between the listen row and the
+                      slider, and a smaller gap under the slider before the buttons. */}
+                  <div className="lg:flex-1 lg:flex lg:items-center lg:justify-center">
+                    <ScoreReadout text={drafts[idx] ?? ''} />
+                  </div>
+                  <div>
+                  <ScoreRamp value={currentScore} onChange={(v) => setDraftAt(idx, v.toFixed(1))} />
 
                   {/* Where a prefilled score came from. Gone once edited. */}
                   {carried.has(idx) && song.carriedFromAlbumName && (
-                    <div className="mt-5 flex justify-center">
+                    <div className="mt-3 flex justify-center">
                       <div className="inline-flex max-w-full items-center gap-3 rounded-full border border-(--c-e2dbd0) bg-(--c-fff)/80 py-1.5 pl-1.5 pr-5 pop-in">
                         {song.carriedFromAlbumArtUrl && (
                           <CoverImg url={song.carriedFromAlbumArtUrl} displayPx={32} alt="" className="w-8 h-8 shrink-0 rounded-full object-cover" />
@@ -756,7 +753,10 @@ export default function RatingScreen() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 mt-7">
+                  </div>
+                  <div aria-hidden className="hidden lg:block lg:flex-[0.6]" />
+
+                  <div className="flex items-center gap-2 mt-6 lg:mt-0">
                     <button
                       onClick={() => setListOpen(true)}
                       aria-label="Jump to a track"
@@ -764,51 +764,77 @@ export default function RatingScreen() {
                     >
                       <ListMusic size={19} />
                     </button>
-                    {idx > 0 && (
-                      <button
-                        onClick={() => goTo(idx - 1)}
-                        aria-label="Previous track"
-                        className="w-12 h-12 shrink-0 rounded-xl border border-(--c-e2dbd0) bg-(--c-fff) text-(--c-57534e) flex items-center justify-center hover:bg-(--c-f5f1ea)"
-                      >
-                        <ArrowLeft size={18} />
-                      </button>
-                    )}
                     <button
-                      onClick={onNext}
-                      disabled={currentScore === null}
-                      className="flex-1 h-12 rounded-xl bg-(--c-green-fill) hover:bg-(--c-green-fill-hover) text-white text-[15px] font-semibold flex items-center justify-center gap-2 disabled:bg-(--c-e8e2d9) disabled:text-(--c-a8998a)"
+                      onClick={() => goTo(idx - 1)}
+                      disabled={idx === 0}
+                      aria-label="Previous track"
+                      className="w-12 h-12 shrink-0 rounded-xl border border-(--c-e2dbd0) bg-(--c-fff) text-(--c-57534e) flex items-center justify-center hover:bg-(--c-f5f1ea) disabled:opacity-40"
                     >
-                      {!isLast ? 'Next track' : isEP ? 'Finish' : 'Rate the album'} <ArrowRight size={16} />
+                      <ArrowLeft size={18} />
                     </button>
                     <button
                       onClick={onSkip}
-                      className="h-12 px-5 shrink-0 rounded-xl text-[14px] font-semibold text-(--c-8a7f72) hover:bg-black/5"
+                      className="flex-1 h-12 rounded-xl border border-(--c-e2dbd0) bg-(--c-fff) text-[14px] font-semibold text-(--c-57534e) hover:bg-(--c-f5f1ea)"
                     >
                       Skip
                     </button>
+                    <CheckButton key={idx} score={currentScore} onCheck={advance} />
+                  </div>
+                  <div className="lg:hidden mt-4">
+                    <Keypad onKey={keyTrack} />
+                  </div>
+                </div>
+              ) : phase === 'factors' && !isEP ? (
+                <div key="factors" className="slide-next">
+                  <p className="m-0 text-center text-[11px] font-bold tracking-[0.16em] text-(--c-a8998a)">THE ALBUM</p>
+                  <h1 className="m-0 mt-2 text-center font-title text-[30px] md:text-[38px] leading-tight font-bold text-(--c-1c1917)">
+                    {album.albumName}
+                  </h1>
+                  <p className="m-0 mt-1 text-center text-[13px] font-medium text-(--c-78716c)">
+                    {album.artist}{album.year ? ` · ${album.year}` : ''}
+                  </p>
+
+                  <div className="mt-6 flex flex-col gap-1">
+                    {FACTORS.map(({ key, label, desc }, i) => (
+                      <FactorRow
+                        key={key}
+                        label={label}
+                        desc={desc}
+                        value={factorVals[key]}
+                        current={i === fAt}
+                        onPick={() => setFAt(i)}
+                        onChange={(v) => { setFAt(i); setFactor(i, v.toFixed(1)) }}
+                      />
+                    ))}
                   </div>
 
-                  {/* Narrow windows: the rail's contents, below the controls,
-                      the way mobile stacks them. */}
-                  <div className="lg:hidden mt-8">
-                    {runCard}
-                    {!isLast && (
-                      <div className="mt-6">
-                        <p className="m-0 mb-2 text-[10.5px] font-bold tracking-[0.16em] text-(--c-a8998a)">UP NEXT</p>
-                        {sortedSongs.slice(idx + 1, idx + 4).map((s) => (
-                          <div key={s.id} className="flex items-center gap-3 py-2 border-b border-(--c-f0ebe3)">
-                            <span className="w-5 text-right text-[12px] text-(--c-b5aa9c)">{s.trackNumber}</span>
-                            <span className="flex-1 truncate text-[13.5px] text-(--c-a8998a)">{s.title}</span>
-                            <Lock size={11} className="text-(--c-cfc6b8)" />
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  {!songsComplete && (
+                    <p className="mt-4 mb-0 rounded-xl bg-(--c-fdf3e7) text-(--c-9a5b13) text-[13px] px-4 py-2.5 text-center">
+                      Every track needs a score or a skip before you can submit.
+                    </p>
+                  )}
+                  {error && <p className="text-(--c-c0392b) text-[13px] text-center mt-4 mb-0">{error}</p>}
+
+                  <div className="flex items-center gap-2 mt-6">
+                    <button
+                      onClick={() => goTo(sortedSongs.length - 1)}
+                      aria-label="Back to the last track"
+                      className="w-12 h-12 shrink-0 rounded-xl border border-(--c-e2dbd0) bg-(--c-fff) text-(--c-57534e) flex items-center justify-center hover:bg-(--c-f5f1ea)"
+                    >
+                      <ArrowLeft size={18} />
+                    </button>
+                    <CheckButton
+                      score={factorsComplete ? (previewScore ?? runningAvg) : null}
+                      onCheck={() => { setDir('next'); setPhase('review') }}
+                    />
+                  </div>
+                  <div className="lg:hidden mt-4">
+                    <Keypad onKey={keyFactor} />
                   </div>
                 </div>
               ) : phase === 'factors' ? (
                 <div key="factors" className="slide-next">
-                  <p className="m-0 text-center text-[11px] font-bold tracking-[0.16em] text-(--c-a8998a)">{isEP ? 'FINISH' : 'THE ALBUM'}</p>
+                  <p className="m-0 text-center text-[11px] font-bold tracking-[0.16em] text-(--c-a8998a)">FINISH</p>
                   <h1 className="m-0 mt-2 text-center font-title text-[34px] md:text-[44px] leading-tight font-bold text-(--c-1c1917)">
                     {album.albumName}
                   </h1>
@@ -823,51 +849,7 @@ export default function RatingScreen() {
                     </p>
                   )}
 
-                  {/* An EP scores as its song mean and never reads these, so it
-                      gets the finish step without four inputs that change nothing. */}
-                  {!isEP && (
-                  <div className="mt-7 rounded-2xl border border-(--c-e8e2d9) bg-(--c-fff)/70 overflow-hidden">
-                    {FACTORS.map(({ key, label, desc }, i) => {
-                      const v = factorVals[key]
-                      return (
-                        <label
-                          key={key}
-                          className={`rise-in flex items-center gap-4 px-5 py-4 cursor-text ${i < FACTORS.length - 1 ? 'border-b border-(--c-f0ebe3)' : ''}`}
-                          style={stagger(i)}
-                        >
-                          <span className="flex-1 min-w-0">
-                            <span className="block text-[15px] font-semibold text-(--c-1c1917)">{label}</span>
-                            <span className="block text-[12.5px] text-(--c-8a7f72) mt-0.5">{desc}</span>
-                          </span>
-                          <input
-                            data-factor={i}
-                            value={factorText[key]}
-                            onChange={(e) => setFactorText((prev) => ({ ...prev, [key]: cleanScoreText(e.target.value) }))}
-                            onKeyDown={(e) => {
-                              if (e.key !== 'Enter') return
-                              e.preventDefault()
-                              // Enter walks down the four, then moves on once
-                              // they're all in.
-                              const next = document.querySelector<HTMLInputElement>(`[data-factor="${i + 1}"]`)
-                              if (next) next.focus()
-                              else if (canSubmit) setPhase('review')
-                            }}
-                            autoFocus={i === 0}
-                            inputMode="decimal"
-                            placeholder="—"
-                            maxLength={4}
-                            className="w-20 h-12 text-center rounded-xl border border-(--c-e2dbd0) bg-(--c-faf8f5) font-display text-[22px] font-bold tabular-nums focus:outline-none focus:border-(--c-2d6a4f) focus:bg-(--c-fff) transition-colors"
-                            style={{ color: v != null ? songScoreColor(v) : undefined }}
-                          />
-                        </label>
-                      )
-                    })}
-                  </div>
-                  )}
-
-                  <div className="lg:hidden">
-                    {previewScore !== null && <Projected score={previewScore} />}
-                  </div>
+                  {previewScore !== null && <Projected score={previewScore} />}
 
                   {error && <p className="text-(--c-c0392b) text-[13px] text-center mt-4 mb-0">{error}</p>}
 
@@ -917,14 +899,17 @@ export default function RatingScreen() {
 
                   {error && <p className="text-(--c-c0392b) text-[13px] text-center mt-4 mb-0">{error}</p>}
 
-                  <button
-                    onClick={() => { setError(null); submit.mutate() }}
-                    disabled={busy || !canSubmit}
-                    className="mt-5 w-full h-12 rounded-xl bg-(--c-green-fill) hover:bg-(--c-green-fill-hover) text-white text-[15px] font-semibold flex items-center justify-center gap-2 disabled:bg-(--c-e8e2d9) disabled:text-(--c-a8998a)"
-                  >
-                    {submit.isPending ? <VinylSpinner size={18} /> : <Check size={16} />}
-                    {isEditing ? 'Update rating' : 'Submit rating'}
-                  </button>
+                  {/* The check's burst, in the projected final's colour, then the save. */}
+                  <div className="mt-5 flex">
+                    <CheckButton
+                      score={canSubmit ? (previewScore ?? runningAvg) : null}
+                      disabled={busy}
+                      onCheck={() => { setError(null); submit.mutate() }}
+                    >
+                      {submit.isPending ? <VinylSpinner size={18} /> : <Check size={18} strokeWidth={3} />}
+                      {isEditing ? 'Update rating' : 'Submit rating'}
+                    </CheckButton>
+                  </div>
                   <button
                     onClick={() => { setDir('prev'); setPhase('factors') }}
                     className="mt-2 w-full py-2.5 text-[13.5px] font-semibold text-(--c-8a7f72) hover:text-(--c-1c1917)"
@@ -933,20 +918,6 @@ export default function RatingScreen() {
                   </button>
                 </div>
               )}
-
-              {/* Well past the controls used to finish a rating: abandoning one
-                  is a real thing to want, but it shouldn't sit near Submit. */}
-              <button
-                onClick={() => {
-                  if (confirm(`Delete ${album.albumName} from your library? Your scores for it will be lost.`)) remove.mutate()
-                }}
-                disabled={busy}
-                className="mt-16 mx-auto flex items-center gap-1.5 text-[12.5px] font-medium hover:underline disabled:opacity-40"
-                style={{ color: DANGER }}
-              >
-                {remove.isPending ? <VinylSpinner size={15} /> : <Trash2 size={13} />}
-                Delete album
-              </button>
             </div>
           </main>
 
@@ -972,15 +943,45 @@ export default function RatingScreen() {
                 </div>
               </div>
 
-              {runCard}
-
-              <div className="rounded-2xl border border-(--c-e8e2d9) bg-(--c-fff)/70 p-2 max-h-[calc(100vh-420px)] min-h-[160px] overflow-y-auto">
+              <div
+                className="-mx-2.5 -mb-3 h-[calc(100vh-401.5px)] min-h-[160px] overflow-y-auto pb-8 [scrollbar-width:thin]"
+                style={{ maskImage: 'linear-gradient(to bottom, black calc(100% - 48px), transparent)', WebkitMaskImage: 'linear-gradient(to bottom, black calc(100% - 48px), transparent)' }}
+              >
                 {trackList}
               </div>
+              {tally}
             </div>
           </aside>
         </div>
       </div>
+
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+          <div className="absolute inset-0 bg-black/30 fade-in" onClick={() => setConfirmDelete(false)} />
+          <div className="relative w-full max-w-sm rounded-3xl bg-(--c-faf8f5) p-6 text-center pop-in">
+            <p id="delete-title" className="m-0 font-title text-[22px] font-bold text-(--c-1c1917)">Delete {album.albumName}?</p>
+            <p className="m-0 mt-2 text-[14px] leading-relaxed text-(--c-78716c)">
+              It leaves your library, and your scores for it are lost.
+            </p>
+            <div className="mt-6 flex gap-2">
+              <button
+                autoFocus
+                onClick={() => setConfirmDelete(false)}
+                className="flex-1 h-11 rounded-xl border border-(--c-e2dbd0) bg-(--c-fff) text-[14px] font-semibold text-(--c-57534e) hover:bg-(--c-f5f1ea)"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setConfirmDelete(false); remove.mutate() }}
+                className="flex-1 h-11 rounded-xl text-[14px] font-semibold text-white hover:opacity-90"
+                style={{ background: DANGER }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Narrow windows: the tracklist as a sheet, like mobile's. */}
       {listOpen && (
@@ -994,6 +995,7 @@ export default function RatingScreen() {
               </button>
             </div>
             {trackList}
+            <div className="mt-3 px-2.5">{tally}</div>
           </div>
         </div>
       )}
@@ -1001,57 +1003,61 @@ export default function RatingScreen() {
   )
 }
 
-/** The big typed score. The number itself is the input; Enter moves on. */
-function ScoreField({
-  value, onChange, onEnter, label,
-}: {
-  value: string
-  onChange: (t: string) => void
-  onEnter: () => void
-  label: string
-}) {
-  const n = parseScore(value)
+/** The big score. Typed on the keyboard or keypad, never an input field, so
+ *  a digit over a finished score can start a new one; empty reads a ghosted 0.0. */
+function ScoreReadout({ text }: { text: string }) {
+  const n = parseScore(text)
   return (
-    <div className="mt-8 flex flex-col items-center">
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter() } }}
-        onFocus={(e) => e.currentTarget.select()}
-        autoFocus
-        inputMode="decimal"
-        placeholder="—"
-        maxLength={4}
-        aria-label="Score"
-        className="w-[260px] bg-transparent text-center font-display font-bold leading-none tabular-nums focus:outline-none placeholder:text-(--c-d6cec2) transition-colors"
-        style={{ fontSize: 104, color: n != null ? songScoreColor(n) : 'var(--c-c8c0b4)', outline: 'none' }}
-      />
-      <p className="m-0 mt-2 text-[10.5px] font-bold tracking-[0.16em] text-(--c-a8998a)">{label}</p>
+    <div className="mt-3 mb-8 lg:my-0 flex justify-center">
+      <p
+        key={text}
+        aria-live="polite"
+        className={`m-0 font-display font-bold leading-none tabular-nums ${text ? 'pop' : ''}`}
+        style={{ fontSize: 104, color: n != null ? songScoreColor(n) : 'var(--c-d6cec2)', opacity: text ? 1 : 0.55 }}
+      >
+        {text || '0.0'}
+      </p>
     </div>
   )
 }
 
-/** Where the typed score lands on the 0–10 ramp. The dot slides between
- *  values rather than jumping, so a digit typed or deleted reads as the same
- *  dot moving. */
-function ScoreScale({ value }: { value: number | null }) {
+/** One album factor on the one-page step: its name and line, its value (a
+ *  faint 0.0 when empty) and its own slider. The current one's value pulses a
+ *  stroke; clicking a row or dragging its slider makes it current. */
+function FactorRow({
+  label, desc, value, current, onPick, onChange,
+}: {
+  label: string
+  desc: string
+  value: number | null
+  current: boolean
+  onPick: () => void
+  onChange: (v: number) => void
+}) {
   return (
-    <div className="mt-6 max-w-[480px] mx-auto">
-      <div className="relative h-2.5">
-        <div className="flex h-full rounded-full overflow-hidden">
-          {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} className="flex-1" style={{ background: songScoreColor(i + 0.5) }} />
-          ))}
+    <div onClick={onPick} className="rounded-2xl px-2 py-2 cursor-pointer">
+      <div className="flex items-start gap-3 px-3">
+        <div className="flex-1 min-w-0">
+          <p className="m-0 text-[15px] font-semibold text-(--c-1c1917)">{label}</p>
+          <p className="m-0 mt-0.5 text-[12.5px] text-(--c-78716c)">{desc}</p>
         </div>
-        <div
-          className="absolute top-1/2 w-5 h-5 -ml-2.5 -mt-2.5 rounded-full bg-(--c-fff) border-[3px] border-(--c-1c1917) shadow-md transition-[left,opacity] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)]"
-          style={{ left: `${((value ?? 0) / 10) * 100}%`, opacity: value == null ? 0 : 1 }}
-        />
+        <div className="relative px-2.5 py-1">
+          {current && (
+            <span
+              aria-hidden
+              className="factor-pulse absolute inset-0 rounded-xl border-[1.5px]"
+              style={{ borderColor: value != null ? songScoreColor(value) : 'var(--c-1c1917)' }}
+            />
+          )}
+          <span
+            className="font-display text-[28px] font-bold leading-none tabular-nums"
+            style={{ color: value != null ? songScoreColor(value) : 'var(--c-d6cec2)' }}
+          >
+            {value != null ? value.toFixed(1) : '0.0'}
+          </span>
+        </div>
       </div>
-      <div className="flex justify-between mt-1.5 text-[11px] text-(--c-b5aa9c) tabular-nums">
-        <span>0</span>
-        <span>10</span>
-      </div>
+      <ScoreRamp value={value} onChange={onChange} marks={false} />
     </div>
   )
 }

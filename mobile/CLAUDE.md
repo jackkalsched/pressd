@@ -87,7 +87,7 @@ Settled in a sandbox with Jack. The count beside the progress bar is the track o
 position, not how many songs have scores, which carried ones would run ahead of). Under it, "Up next · {title}" (the next track to rate,
 past carried ones; "the album" on the last). Each track is its title (no track number: its line is
 kept blank so nothing moves; over `LONG_TITLE` 17 characters the title drops 32 → 24pt, two lines
-at most) and runtime, a listen button (the track's 30-second preview: `lib/clips.ts` asks the
+at most) and runtime, a listen button (the track's 30-second preview: `shared/src/clips.ts` asks the
 iTunes Search API from the phone on the first press, matched by `normalizeTrackTitle` then artist
 then album; played by `expo-audio`, even with the ringer off; play / pause, a moving equaliser and
 the time left; greyed when there's no clip; stops on the check or Skip (`stopClips`) and when the
@@ -96,7 +96,7 @@ links (outlined 26pt marks with 44pt tap areas; a search by title and artist, un
 the score typed on an in-app keypad (`Keypad`, 60pt keys whose outer bottom corners follow the
 screen, lifted clear of the home indicator; the system keyboard never shows; a hardware keyboard
 types through the hidden `KeyCatcher`, Return moves on; a digit that can't extend the score, one
-that already has its decimal or would pass 10, starts a new one, so 5.6 then 4 reads 4: `typeKey`). An empty score is a ghosted `0.0`, centred
+that already has its decimal or would pass 10, starts a new one, so 5.6 then 4 reads 4: `typeKey`, shared). An empty score is a ghosted `0.0`, centred
 above the slider (`ScoreRamp`): a slim track uncovering the red-to-green scale up to a knob ringed
 in the score's colour, ticks at each whole number and 0, 2 … 10 beneath; dragged or tapped it sets
 the score in tenths with a tick per step. **The screen has no edge swipe back** (`_layout.tsx`

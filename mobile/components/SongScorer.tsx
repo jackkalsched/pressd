@@ -9,7 +9,7 @@ import { AccessibilityInfo, Animated, Easing, Linking, PanResponder, Pressable, 
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
 import { Check, Delete, Pause, Play } from 'lucide-react-native'
-import { fetchClipUrl } from '../lib/clips'
+import { fetchClipUrl } from '@pressd/shared/clips'
 import * as haptics from '../lib/haptics'
 import { colors, fonts, scoreColor, screenWidth, spacing, useColors, useScoreColor } from '../theme/tokens'
 
@@ -17,18 +17,6 @@ export function parseScore(text: string): number | null {
   if (!text.trim()) return null
   const n = Number.parseFloat(text)
   return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null
-}
-
-/** A key pressed on a score: digits, one point, one decimal, never past 10. A
- *  digit that can't extend the score (it already has its decimal, or would pass
- *  10) starts a new one, so 5.6 then 4 reads 4 without deleting first. */
-export function typeKey(text: string, key: string): string {
-  if (key === 'del') return text.slice(0, -1)
-  if (key === '.') return text.includes('.') ? text : (text || '0') + '.'
-  if (text.includes('.') && text.split('.')[1].length >= 1) return key // one decimal, like every song score
-  if (text === '0') return key // "07" is just 7
-  const next = text + key
-  return Number.parseFloat(next) > 10 ? key : next
 }
 
 export function useReduceMotion(): boolean {

@@ -25,7 +25,10 @@ is always loaded.
 ## Shared rules (one copy for both platforms)
 
 - `src/rating.ts`: the first-pass unlock rules (`seedDrafts`, `firstOpenIndex`, `canJumpTo`,
-  `nextTrackIndex`), carryover seeding included. Songs unlock in track order: don't add jump-ahead.
+  `nextTrackIndex`), carryover seeding included, and `typeKey` (a key on a score: a digit that can't
+  extend it starts a new one). Songs unlock in track order: don't add jump-ahead.
+- `src/clips.ts`: a track's 30-second preview from the iTunes Search API, asked by the device (both
+  rating screens' listen button).
 - `src/types.ts` constants, each restating a backend value (**change both**):
   - `MIN_RATED_ALBUMS` (10) ↔ `backend/scoring.py`; also quoted by both tutorials and both For You
     countdowns ("3 more albums until picks unlock", ten pips).

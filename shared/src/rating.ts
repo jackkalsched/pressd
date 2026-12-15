@@ -64,3 +64,15 @@ export function nextTrackIndex(idx: number, count: number, carried: Set<number>)
   }
   return -1
 }
+
+/** A key pressed on a score: digits, one point, one decimal, never past 10. A
+ *  digit that can't extend the score (it already has its decimal, or would pass
+ *  10) starts a new one, so 5.6 then 4 reads 4 without deleting first. */
+export function typeKey(text: string, key: string): string {
+  if (key === 'del') return text.slice(0, -1)
+  if (key === '.') return text.includes('.') ? text : (text || '0') + '.'
+  if (text.includes('.') && text.split('.')[1].length >= 1) return key // one decimal, like every song score
+  if (text === '0') return key // "07" is just 7
+  const next = text + key
+  return Number.parseFloat(next) > 10 ? key : next
+}

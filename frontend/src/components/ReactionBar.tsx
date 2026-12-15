@@ -1,17 +1,20 @@
 // A review's emoji reactions, beside its heart: the emojis given so far as
 // chips (click one to add yours or take it back) and a smiley that opens the
 // quick palette (`REACTIONS`: fire, thumbs up, sobbing) as a pill above the row,
-// then a "+" that turns the pill into a field for any
-// emoji (the OS emoji picker, or a paste; the first emoji typed is given).
+// then a "+" that swaps the pill for an emoji picker (emoji-picker-react,
+// loaded on first open; browsers can't open the OS picker from a page).
 // The heart is still the like; a reaction orders nothing (backend/reactions.py).
 // Mirror of mobile/components/ReactionBar.
 //
 // Optimistic, as the heart is: the chip moves on click and the server's answer
 // replaces the guess; a failed write puts it back.
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Plus, SmilePlus } from 'lucide-react'
 import { REACTIONS, firstEmoji, type Reaction } from '@pressd/shared/types'
 import { reactToPost } from '../api'
+import VinylSpinner from './VinylSpinner'
+
+const EmojiPicker = lazy(() => import('emoji-picker-react'))
 
 function toggled(list: Reaction[], emoji: string): Reaction[] {
   const at = list.find((r) => r.emoji === emoji)
@@ -38,6 +41,8 @@ export default function ReactionBar({ postId, reactions, max }: {
   }
   const [open, setOpen] = useState(false)
   const [typing, setTyping] = useState(false)
+  // The picker opens on whichever side of the row has more room.
+  const [below, setBelow] = useState(false)
   const close = () => { setOpen(false); setTyping(false) }
   const box = useRef<HTMLDivElement>(null)
 
@@ -97,24 +102,31 @@ export default function ReactionBar({ postId, reactions, max }: {
       >
         <SmilePlus size={15} strokeWidth={1.75} />
       </button>
-      {open && (
+      {open && typing && (
+        <div className={`absolute left-0 z-40 rounded-2xl shadow-lg ${below ? 'top-full mt-2' : 'bottom-full mb-2'}`}>
+          <Suspense fallback={<div className="w-[320px] h-[340px] flex items-center justify-center rounded-2xl bg-(--c-fff)"><VinylSpinner size={44} /></div>}>
+            <EmojiPicker
+              width={320}
+              height={340}
+              emojiStyle="native"
+              theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'}
+              autoFocusSearch
+              lazyLoadEmojis
+              previewConfig={{ showPreview: false }}
+              onEmojiClick={(e) => {
+                const emoji = firstEmoji(e.emoji)
+                if (emoji) { close(); react(emoji) }
+              }}
+            />
+          </Suspense>
+        </div>
+      )}
+      {open && !typing && (
         <div
           role="menu"
           className="absolute bottom-full left-0 mb-2 z-30 w-[156px] flex overflow-x-auto snap-x snap-mandatory p-1.5 rounded-full border border-(--c-ece5da) bg-(--c-fff) shadow-lg [scrollbar-width:none]"
         >
-          {typing ? (
-            <input
-              autoFocus
-              placeholder="Any emoji"
-              aria-label="Type any emoji"
-              value=""
-              onChange={(e) => {
-                const emoji = firstEmoji(e.target.value)
-                if (emoji) { close(); react(emoji) }
-              }}
-              className="w-full h-9 px-3 bg-transparent border-none outline-none text-[15px] text-(--c-1c1917) placeholder:text-(--c-8a7f72)"
-            />
-          ) : (<>
+          <>
           {REACTIONS.map((emoji) => {
             const mine = list.some((r) => r.emoji === emoji && r.mine)
             return (
@@ -135,13 +147,17 @@ export default function ReactionBar({ postId, reactions, max }: {
           <button
             type="button"
             role="menuitem"
-            onClick={() => setTyping(true)}
+            onClick={() => {
+              const r = box.current?.getBoundingClientRect()
+              setBelow(r != null && r.top < 360 && window.innerHeight - r.bottom > r.top)
+              setTyping(true)
+            }}
             aria-label="Any emoji"
             className="shrink-0 snap-start w-9 h-9 flex items-center justify-center rounded-full border-none bg-transparent cursor-pointer text-(--c-57534e) hover:text-(--c-1c1917)"
           >
             <Plus size={18} strokeWidth={1.75} />
           </button>
-          </>)}
+          </>
         </div>
       )}
     </div>

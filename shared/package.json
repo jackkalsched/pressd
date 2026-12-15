@@ -14,6 +14,7 @@
     "./artistMetrics": "./src/artistMetrics.ts",
     "./whatsNew": "./src/whatsNew.ts",
     "./rating": "./src/rating.ts",
+    "./clips": "./src/clips.ts",
     "./recentSearches": "./src/recentSearches.ts",
     "./hooks/useAlbumSearch": "./src/hooks/useAlbumSearch.ts",
     "./hooks/useRecalibration": "./src/hooks/useRecalibration.ts"

@@ -877,42 +877,14 @@ function FullReviewButton({
   onOpen: () => void
   compact?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-
-  // Escape closes it, for the same reason as the overflow menu: otherwise the
-  // invisible backdrop stays over the page for a keyboard user.
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
-
   return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label={`${name}'s full review`}
-        aria-expanded={open}
-        className={`transition-colors ${open ? 'text-(--c-2d6a4f)' : 'text-(--c-b5aa9c) hover:text-(--c-2d6a4f)'}`}
-      >
-        <FileText size={compact ? 13 : 15} />
-      </button>
-      {open && (
-        <>
-          {/* Catches the click that dismisses the dropdown. */}
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="menu-in absolute right-0 top-6 z-20 bg-(--c-fff) border border-(--c-e8e2d9) rounded-xl shadow-lg py-1">
-            <button
-              onClick={() => { setOpen(false); onOpen() }}
-              className="w-full flex items-center gap-2 whitespace-nowrap text-left px-3.5 py-2 text-[13px] text-(--c-444) hover:bg-(--c-f7f5f2) transition-colors"
-            >
-              <FileText size={13} className="text-(--c-8a7f72)" />
-              Access {name}&rsquo;s full review
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+    <button
+      onClick={onOpen}
+      aria-label={`${name}'s full review`}
+      title={`${name}'s full review`}
+      className="text-(--c-b5aa9c) hover:text-(--c-2d6a4f) transition-colors"
+    >
+      <FileText size={compact ? 13 : 15} />
+    </button>
   )
 }
