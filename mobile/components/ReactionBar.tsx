@@ -1,7 +1,7 @@
 // A review's emoji reactions, beside its heart (December 2026, Jack's request):
 // the emojis given so far as chips — tap one to add yours or take it back — and
 // a smiley that opens the quick palette (`REACTIONS`) as a pill floating over
-// the row: five at a time, the rest a swipe to the right, then a "+" that brings
+// the row (fire, thumbs up, sobbing), then a "+" that brings
 // up the keyboard for any emoji (the first one typed is given; switching to the
 // emoji keyboard is the user's globe key, since RN can't ask iOS for it). The
 // heart is still the like; a reaction orders nothing (backend/reactions.py). Mirror of
@@ -18,8 +18,7 @@ import * as haptics from '../lib/haptics'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors } from '../theme/tokens'
 
 const CELL = 42
-// The card shows five; the rest of the palette slides in from the right.
-const VISIBLE = 5
+const VISIBLE = REACTIONS.length + 1 // the palette and its "+", nothing spare
 
 function toggled(list: Reaction[], emoji: string): Reaction[] {
   const at = list.find((r) => r.emoji === emoji)

@@ -1,7 +1,7 @@
 // A review's emoji reactions, beside its heart: the emojis given so far as
 // chips (click one to add yours or take it back) and a smiley that opens the
-// quick palette (`REACTIONS`) as a pill above the row: five at a time, the rest
-// a scroll to the right, then a "+" that turns the pill into a field for any
+// quick palette (`REACTIONS`: fire, thumbs up, sobbing) as a pill above the row,
+// then a "+" that turns the pill into a field for any
 // emoji (the OS emoji picker, or a paste; the first emoji typed is given).
 // The heart is still the like; a reaction orders nothing (backend/reactions.py).
 // Mirror of mobile/components/ReactionBar.
@@ -100,7 +100,7 @@ export default function ReactionBar({ postId, reactions, max }: {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 mb-2 z-30 w-[198px] flex overflow-x-auto snap-x snap-mandatory p-1.5 rounded-full border border-(--c-ece5da) bg-(--c-fff) shadow-lg [scrollbar-width:none]"
+          className="absolute bottom-full left-0 mb-2 z-30 w-[156px] flex overflow-x-auto snap-x snap-mandatory p-1.5 rounded-full border border-(--c-ece5da) bg-(--c-fff) shadow-lg [scrollbar-width:none]"
         >
           {typing ? (
             <input

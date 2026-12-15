@@ -351,7 +351,7 @@ export interface Reaction { emoji: string; count: number; mine: boolean }
 
 /** The quick palette the reaction picker leads with; any other emoji is a
  *  "+" away. Restates backend/reactions.py `REACTIONS`: change both. */
-export const REACTIONS = ['🔥', '😂', '😭', '🤯', '💯', '👀', '😍', '🥲', '🙌', '🤔', '😤', '🎧'] as const
+export const REACTIONS = ['🔥', '👍', '😭'] as const
 
 // One emoji's shape, restating backend/reactions.py `_EMOJI` (the server's
 // gate): change both. Code-point ranges rather than \p{…} so Hermes needs no

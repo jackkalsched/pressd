@@ -22,7 +22,7 @@ import re
 from sqlalchemy import text as _sql
 from sqlmodel import Session
 
-REACTIONS = ["🔥", "😂", "😭", "🤯", "💯", "👀", "😍", "🥲", "🙌", "🤔", "😤", "🎧"]
+REACTIONS = ["🔥", "👍", "😭"]  # Jack's three; anything else is the "+"
 _ORDER = {e: i for i, e in enumerate(REACTIONS)}
 
 _PIC = ("[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u2199\u21a9\u21aa\u231a-\u23ff"

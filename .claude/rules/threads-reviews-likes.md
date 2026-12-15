@@ -157,7 +157,7 @@ is these copy comments (`fetchComments` / `postComment`), not a thread.
 - **Emoji reactions** sit beside the heart on every post and reply in a thread and on every review
   with a post in the feeds (For You, Social, web's Reviews tab), on both platforms (`ReactionBar`
   in each app). The heart stays the like and the up-vote; a reaction orders and counts nothing else.
-  Any single emoji (Jack, December 2026): the picker leads with a quick palette of 12
+  Any single emoji (Jack, December 2026): the picker leads with a quick palette of three, 🔥 👍 😭
   (`backend/reactions.py` `REACTIONS`, restated in `shared/src/types.ts`: change both) and ends in
   a "+" that turns the pill into a field; the first emoji typed is given (`firstEmoji` in
   `shared/src/types.ts`). On iPhone that's the system keyboard (RN can't open iOS's emoji keyboard

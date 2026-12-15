@@ -33,7 +33,7 @@ def test_no_posts_no_query():
 
 
 def test_palette_has_no_repeats():
-    assert len(REACTIONS) == len(set(REACTIONS)) >= 12
+    assert len(REACTIONS) == len(set(REACTIONS)) >= 3
 
 
 def test_any_single_emoji_passes():
