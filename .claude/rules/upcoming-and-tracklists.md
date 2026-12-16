@@ -121,6 +121,9 @@ reaches a copy; re-importing is the only way, at the cost of the ratings.
   **settled** donor, whose list is a finished pull, so taking it is the pull. Then the catalog
   (`resolve_catalog`: Deezer, then iTunes, `same_album`, own edition first, never a single for a
   non-single).
+- **Adding someone's copy** (`POST /albums/{id}/copy`, `copy_album`) clones `donor_for`'s pick
+  (the fullest settled copy of the same edition) when there is one, not the copy tapped, so a list
+  pulled before the catalog finished (NITROUS gained NEW LIFE after release) doesn't spread.
 - **`POST /albums/{id}/tracklist`** (`albums.fill_tracklist`, owner only) writes the caller's own copy
   and nothing else; a settled or rated copy comes back untouched. It tries another copy's songs, then
   the body (a release the client resolved, with `album_name`), then, if the record is out, the stamp;

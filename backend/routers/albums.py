@@ -1394,6 +1394,11 @@ def copy_album(
     if existing:
         return {**existing.model_dump(), "songs": [s.model_dump() for s in existing.songs], "already_existed": True}
 
+    # The copy tapped may be one made before the catalog finished its list
+    # (NITROUS gained a track after release): clone the fullest copy of the
+    # same edition instead, so a short list doesn't spread from copy to copy.
+    from .. import tracklist_fill as tf
+    source = tf.donor_for(source, tf.record_copies(session, source), released=tf.is_out(source)) or source
     new_album = _clone_album(session, source, user.id, status=status)
     session.commit()
     session.refresh(new_album)
