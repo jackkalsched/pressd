@@ -429,8 +429,16 @@ def _album_variant(album_name: str) -> set[str]:
     if inner is None:
         parts = _DASH_SPLIT.split(album_name or "")
         inner = parts[-1] if len(parts) > 1 else None
+    if inner and set(_rk_words(inner)) <= _ALBUM_EDITION:
+        return set()
     kind = _classify_qualifier(inner) if inner else None
     return kind if isinstance(kind, set) else set()
+
+
+# On an album, "(Extended Version)" and "(Special Version)" name an edition with
+# more tracks, not new recordings (The Forever Story). On a song, "Extended
+# Version" is an extended mix, so this applies to album names alone.
+_ALBUM_EDITION = _WEAK_FOLD | {"extended"}
 
 
 def _recording_artist(song_artist: str | None, album_artists: list[str]) -> str:

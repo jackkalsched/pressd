@@ -140,7 +140,8 @@ the reusable fragmentation check (`.claude/rules/threads-reviews-likes.md`).
     version word wins over a credit ("(Afrojack Remix ft. Pitbull)" stays a remix).
   - An album name contributes a tag only from a **trailing** qualifier ("Loveworm (Bedroom
     Sessions)" → `v:session`) and only when the title has none; never from a plain word search
-    ("Dark Lane Demo Tapes" is original songs).
+    ("Dark Lane Demo Tapes" is original songs), and never from "(Extended Version)" / "(Special
+    Version)", which on an album name an edition (`_ALBUM_EDITION`; on a song it stays a mix).
   - NFKD-folded, apostrophes dropped, Unicode letters kept; a punctuation-only title keys on its code
     points.
 - `tracklink` adds what one title can't decide: **two songs on one copy never share a track** (the
