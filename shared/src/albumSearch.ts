@@ -168,7 +168,8 @@ function backfill(winner: AlbumSearchResult, other: AlbumSearchResult): AlbumSea
 
 /**
  * Merge every source's results into one relevance-ranked list. Duplicates are
- * collapsed on normalized name+artist; the highest-scoring copy wins and
+ * collapsed on normalized name+artist, which folds editions; the edition with
+ * the most tracks is the one kept, at the best score any copy earned, and it
  * inherits any fields the others filled in.
  */
 export function mergeAndRank(query: string, lists: AlbumSearchResult[][], limit = 12): AlbumSearchResult[] {
@@ -197,11 +198,16 @@ export function mergeAndRank(query: string, lists: AlbumSearchResult[][], limit 
       const existing = best.get(key)
       if (!existing) {
         best.set(key, { ...r, _score })
-      } else if (_score > existing._score) {
-        best.set(key, { ...backfill(r, existing), _score })
-      } else {
-        best.set(key, { ...backfill(existing, r), _score: existing._score })
+        continue
       }
+      // The key folds editions, so this may be the deluxe of the same record:
+      // the fullest edition is the one offered (Jack's decision; it is what
+      // most raters log), ranked by the best score any edition earned.
+      const rTracks = r.total_tracks ?? 0
+      const eTracks = existing.total_tracks ?? 0
+      const rWins = rTracks !== eTracks ? rTracks > eTracks : _score > existing._score
+      const top = Math.max(_score, existing._score)
+      best.set(key, rWins ? { ...backfill(r, existing), _score: top } : { ...backfill(existing, r), _score: top })
     }
   }
 

@@ -97,3 +97,8 @@ Client-side, multi-source. Each source orders results its own way and those orde
 (iTunes ranks *Blonde* as a Netflix soundtrack, Deezer as Frank Ocean's), so everything is rescored
 against the query. The Last.fm popularity prior exists for one case: the band "Rumours" beats
 Fleetwood Mac on pure text match. `POPULARITY_WEIGHT` is a `const`.
+
+Editions of one record collapse into one row (`albumKey` folds deluxe, expanded, edition…), and the
+row is the **fullest edition**, by `total_tracks` (Jack's decision: the deluxe is what raters log, so
+searching "folklore" offers *folklore (deluxe version)*). Unknown counts keep the better-scored copy.
+The row ranks at the best score any of its editions earned.
