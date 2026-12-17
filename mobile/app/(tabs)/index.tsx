@@ -54,6 +54,7 @@ import { revealStyle } from '../../lib/scrollReveal'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useColors, scoreColor } from '../../theme/tokens'
 import CoverImage from '../../components/CoverImage'
 import AutoRail from '../../components/AutoRail'
+import PopPressable, { Pop } from '../../components/PopPressable'
 
 const WINDOW_H = Dimensions.get('window').height
 
@@ -720,11 +721,11 @@ export default function ForYou() {
  *  your prediction, and the rate / queue actions all live. */
 function NewReleaseCard({ release, onOpen }: { release: NewRelease; onOpen: () => void }) {
   return (
-    <Pressable style={styles.railItem} onPress={onOpen}>
-      <Cover uri={release.coverUrl} seed={release.albumName} size={128} radius={radii.md} />
+    <PopPressable style={styles.railItem} onPress={onOpen}>
+      <Pop><Cover uri={release.coverUrl} seed={release.albumName} size={128} radius={radii.md} /></Pop>
       <Text style={styles.railName} numberOfLines={1}>{release.albumName}</Text>
       <Text style={styles.railArtist} numberOfLines={1}>{release.artist}</Text>
-    </Pressable>
+    </PopPressable>
   )
 }
 

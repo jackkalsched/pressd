@@ -17,7 +17,7 @@
 // The verdicts are the server's flags (discover.py: LOVED_MEAN, HATED_MEAN,
 // CONTROVERSIAL_SPREAD), so the two platforms can't disagree on what counts.
 import { useEffect, useState } from 'react'
-import { DynamicColorIOS, AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
+import { DynamicColorIOS, AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
@@ -26,6 +26,7 @@ import { fetchHeated } from '../lib/api'
 import { type HeatedMood, type HeatedRecord } from '@pressd/shared/types'
 import { colors, fonts, radii, spacing, NUM_SCALE_CAP, useScoreColor, scoreColor, useIsDark } from '../theme/tokens'
 import CoverImage from './CoverImage'
+import PopPressable, { Pop } from './PopPressable'
 import AutoRail from './AutoRail'
 
 // The cover's size: New & Popular's (its NewReleaseCard), since November 2026.
@@ -113,8 +114,8 @@ function Card({ record: r, index, animate, onPress }: { record: HeatedRecord; in
   const Icon = v.icon
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+    <PopPressable
+      style={styles.card}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${r.albumName}${r.artist ? ` by ${r.artist}` : ''}: ${v.label.toLowerCase()}${r.meanScore != null ? `, room average ${r.meanScore.toFixed(2)}` : ''}, ${r.reviewCount} ${r.reviewCount === 1 ? 'review' : 'reviews'}`}
@@ -128,15 +129,17 @@ function Card({ record: r, index, animate, onPress }: { record: HeatedRecord; in
           ))}
         </View>
 
-        <View style={styles.coverShadow}>
-          {r.albumArtUrl ? (
-            <CoverImage url={r.albumArtUrl} displayPx={CARD_W} style={styles.art} />
-          ) : (
-            <View style={[styles.art, styles.artFallback]}>
-              <Text style={styles.artInitial}>{r.albumName[0]}</Text>
-            </View>
-          )}
-        </View>
+        <Pop>
+          <View style={styles.coverShadow}>
+            {r.albumArtUrl ? (
+              <CoverImage url={r.albumArtUrl} displayPx={CARD_W} style={styles.art} />
+            ) : (
+              <View style={[styles.art, styles.artFallback]}>
+                <Text style={styles.artInitial}>{r.albumName[0]}</Text>
+              </View>
+            )}
+          </View>
+        </Pop>
 
         {/* The verdict's word lives in the card's accessibility label; the
             badge itself is just the face. */}
@@ -169,7 +172,7 @@ function Card({ record: r, index, animate, onPress }: { record: HeatedRecord; in
           {r.reviewCount} {r.reviewCount === 1 ? 'review' : 'reviews'}
         </Text>
       </View>
-    </Pressable>
+    </PopPressable>
   )
 }
 
@@ -259,7 +262,6 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md },
 
   card: { width: CARD_W },
-  cardPressed: { transform: [{ scale: 0.98 }] },
 
   glow: {
     position: 'absolute',
