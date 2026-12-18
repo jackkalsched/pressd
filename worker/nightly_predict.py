@@ -285,7 +285,7 @@ def catalog_only(user_id: int, gap: int, pooled=None, catalog=None, frame=None,
     with engine.connect() as con:
         run_id = runlog.start(con, "catalog_predict", user_id)
     try:
-        from song_score_model import fit_for_user
+        from worker.song_score_model import fit_for_user
         from theme_predictor.personalize import FactorPredictor
         from worker.catalog_predict import predict_catalog_for_user
         from backend import scoring
@@ -378,7 +378,7 @@ def run_user(user_id: int, skip_llm: bool = False, pooled=None,
 
     detail = {"rated_albums": rated_albums, "rated_songs": rated_songs}
     try:
-        from song_score_model import fit_for_user, repredict_all_song_means
+        from worker.song_score_model import fit_for_user, repredict_all_song_means
 
         # 1. Song model — personal, blended, or the calibrated pooled prior,
         #    whichever the user's library supports. Always produces something,
@@ -549,7 +549,7 @@ def main():
     pooled, catalog, frame, clusters = None, None, None, None
     theme_features, pooled_theme = None, None
     try:
-        from song_score_model import fit_pooled_model
+        from worker.song_score_model import fit_pooled_model
         from worker.artist_clusters import ArtistClusters
         from worker.catalog_predict import catalog_albums, catalog_frame
         from theme_predictor.personalize import _features_by_key, fit_pooled_theme_model

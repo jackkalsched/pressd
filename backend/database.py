@@ -213,7 +213,7 @@ def init_db():
             "CREATE INDEX IF NOT EXISTS ix_pushtoken_user ON pushtoken (user_id)",
             # ── Discussions (.claude/rules/threads-reviews-likes.md). Which record a copy
             #    is, across every user's spelling of it. Backfilled once by
-            #    backend/backfill_subject_keys.py — a migration string cannot do
+            #    a Python one-off (since deleted) — a migration string cannot do
             #    it, since the value comes from Python normalisation.
             "ALTER TABLE album ADD COLUMN subject_key VARCHAR",
             "CREATE INDEX IF NOT EXISTS ix_album_subject_key ON album (subject_key)",

@@ -145,7 +145,7 @@ def _run(album_id: int):
             # only audio source)
             from worker.migrate_tracks import sync_tracks
             sync_tracks(con)
-            from song_score_model import predict_for_album
+            from worker.song_score_model import predict_for_album
             predicted_song_mean = predict_for_album(con, album_id)
             if predicted_song_mean is not None:
                 print(f"[predict_single] predicted_song_mean={round(predicted_song_mean, 3)}")
@@ -162,7 +162,7 @@ def _run(album_id: int):
 
         # ── 5. Replay ─────────────────────────────────────────────────────────────
         try:
-            from generate_genres_lastfm import infer_genres
+            from backend.generate_genres_lastfm import infer_genres
 
             artist_row = con.execute(
                 text("SELECT AVG(replay_value) FROM album WHERE status='rated' AND replay_value IS NOT NULL AND artist = :artist AND user_id = :uid"),

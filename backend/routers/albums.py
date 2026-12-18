@@ -579,7 +579,7 @@ def tag_genre(
         # fallback: if Claude didn't return a valid genre, try Last.fm
         if not genre:
             try:
-                from generate_genres_lastfm import get_tags_for_album, infer_genres
+                from backend.generate_genres_lastfm import get_tags_for_album, infer_genres
                 tags = get_tags_for_album(album_id, artist, album_name)
                 genre, lf_subs = infer_genres(tags)
                 genre = taxonomy_genre(genre)
@@ -622,7 +622,7 @@ def _queue_song_repredictions(user_id: int):
     sys.path.insert(0, str(pathlib.Path(__file__).parent.parent.parent))
     def _run():
         try:
-            from song_score_model import repredict_all_song_means
+            from worker.song_score_model import repredict_all_song_means
             from ..database import engine
             with engine.connect() as con:
                 repredict_all_song_means(con, user_id)

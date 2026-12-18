@@ -76,12 +76,12 @@ jobs:
         working-directory: mobile
         run: npm run typecheck
 
-      - name: Mobile lint (baseline 107)
+      - name: Mobile lint (baseline 104)
         if: ${{ !cancelled() }}
         working-directory: mobile
         run: |
           npx eslint . -f json -o "$RUNNER_TEMP/eslint.json" || true
           npx eslint . || true
           n=$(jq '[.[] | .errorCount + .warningCount] | add' "$RUNNER_TEMP/eslint.json")
-          echo "$n problems, baseline 107"
-          [ "$n" -le 107 ]
+          echo "$n problems, baseline 104"
+          [ "$n" -le 104 ]

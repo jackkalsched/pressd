@@ -4,7 +4,7 @@
 // Written to be readable before signing up, so it explains the scoring model in
 // plain terms rather than naming internals. If the scoring changes (factor
 // weights, EP handling, the prediction model), this page has to change too —
-// see backend/scoring.py and song_score_model.py.
+// see backend/scoring.py and worker/song_score_model.py.
 import { Link } from 'react-router-dom'
 import { ListMusic, Sliders, Sparkles, Users, BarChart3 } from 'lucide-react'
 import PublicShell from '../components/PublicShell'

@@ -86,3 +86,6 @@ pressd_app_preview_*.png
 frontend/public/fonts/CardinelDemo.otf
 # Urban Shadow (Blankids Studio) is personal use only — local trial, never commit or ship it without a commercial licence.
 frontend/public/fonts/UrbanShadowSansSerif.otf
+
+# Jack's personal ratings spreadsheet; kept outside the repo (the old Excel import is deleted)
+*.xlsx

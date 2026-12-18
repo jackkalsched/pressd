@@ -1,8 +1,8 @@
 """The canonical genre vocabulary, and the map that gets everything into it.
 
 Genres reach Pressd from three places that never agreed on spelling: Claude's
-tagger, which is handed GENRES and stays inside it; the AOTY scraper, which
-returns whatever that site's tag happens to read ("Hip-Hop/Rap", "R&B/Soul");
+tagger, which is handed GENRES and stays inside it; the AOTY scraper (since removed), which
+returned whatever that site's tag happens to read ("Hip-Hop/Rap", "R&B/Soul");
 and imported payloads, which carry whatever their source used. Only the tagger
 was ever constrained, so one genre could land under several names and split its
 own chart facet — "Hip-Hop" and "Hip-Hop/Rap" filtering to different boards.
@@ -143,8 +143,8 @@ def taxonomy_subgenre(raw: str | None) -> str | None:
 
 # ── Subgenres ────────────────────────────────────────────────────────────────
 #
-# Subgenres have no fixed vocabulary — they're whatever Claude or the scraper
-# returns — so there's no canonical list to map onto, only a canonical spelling.
+# Subgenres have no fixed vocabulary — they're whatever Claude or the old scraper
+# returned — so there's no canonical list to map onto, only a canonical spelling.
 # Casing and hyphenation drifted freely, and "indie rock" (88) and "Indie Rock"
 # (19) counted as two different tags: enough to split a real favourite into two
 # lesser ones in the profile's tag tally.

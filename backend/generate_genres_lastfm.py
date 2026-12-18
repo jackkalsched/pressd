@@ -3,12 +3,12 @@ Generate / override album genres and subgenres using Last.fm tags.
 Tags are pulled from cached corpus JSON files first, then live Last.fm API.
 
 Usage:
-    python generate_genres_lastfm.py              # every album, every user
-    python generate_genres_lastfm.py --dry-run    # print without writing
-    python generate_genres_lastfm.py --album-id 5 # single album
+    python -m backend.generate_genres_lastfm              # every album, every user
+    python -m backend.generate_genres_lastfm --dry-run    # print without writing
+    python -m backend.generate_genres_lastfm --album-id 5 # single album
 
 Scoping one user's back catalogue:
-    python generate_genres_lastfm.py --user-id 1 --status rated \
+    python -m backend.generate_genres_lastfm --user-id 1 --status rated \
         --missing-subgenres --oldest --limit 20 --dry-run
 
 Unscoped is the whole table — 44 users' libraries, one Haiku call each. The
@@ -25,9 +25,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+ROOT = Path(__file__).resolve().parents[1]  # the repo root: .env and corpus/ live there
+sys.path.insert(0, str(ROOT))
 
-CORPUS_DIR = Path(__file__).parent / "corpus"
+CORPUS_DIR = ROOT / "corpus"
 
 # ── Tag → Canonical Genre ────────────────────────────────────────────────────
 
@@ -295,7 +296,7 @@ def run(
     off_taxonomy: bool = False,
 ):
     from dotenv import load_dotenv
-    load_dotenv(Path(__file__).parent / ".env")
+    load_dotenv(ROOT / ".env")
 
     from backend.database import _build_engine
     from backend.models import Album

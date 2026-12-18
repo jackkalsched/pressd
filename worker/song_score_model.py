@@ -9,7 +9,7 @@ Requirements:
     pip install pandas numpy scikit-learn lightgbm xgboost shap matplotlib seaborn
 
 Usage:
-    python song_score_model.py
+    python -m worker.song_score_model
 """
 
 import json
@@ -1201,7 +1201,7 @@ def repredict_all_song_means(con, user_id: int = 1, um=None,
 # ── 12. Main ──────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(pathlib.Path(__file__).parent))
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
     from backend.database import engine
 
     print("Loading data…")

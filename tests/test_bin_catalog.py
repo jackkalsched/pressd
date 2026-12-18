@@ -88,7 +88,7 @@ def test_pick_bin_records_falls_back_to_the_artists_genre():
 
 def test_every_bin_reader_skips_hidden_bins():
     import inspect
-    import song_score_model
+    from worker import song_score_model
     from backend import tracklink
     from theme_predictor import global_factors
     from worker import audio_ingest, catalog_predict, nightly_predict

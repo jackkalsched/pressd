@@ -14,7 +14,6 @@ paths:
   - "mobile/app/splits/**"
   - "mobile/app/genre/**"
   - "mobile/components/SongGapChart.tsx"
-  - "mobile/components/ArtistChart.tsx"
   - "mobile/components/SimilarArtistComparisons.tsx"
   - "mobile/components/StatsView.tsx"
   - "mobile/components/ScoreKdeCompare.tsx"

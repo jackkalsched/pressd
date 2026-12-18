@@ -26,7 +26,7 @@ from sklearn.preprocessing import StandardScaler
 from sqlalchemy import text
 
 from backend.trackkeys import album_key, artist_key
-from song_score_model import (
+from worker.song_score_model import (
     AUDIO_FEATURES,
     N_CLUSTER_SEEDS,
     _SUBGENRE_MIN_ARTISTS,

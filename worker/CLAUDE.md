@@ -14,7 +14,7 @@ is always loaded.
 python -m worker.nightly_predict                         # all eligible users
 python -m worker.nightly_predict --user 1 --skip-llm --force
 python -m worker.catalog_predict --dry-run
-python song_score_model.py                               # retrain → song_score_model.pkl (broken, below)
+python -m worker.song_score_model                        # retrain → song_score_model.pkl (broken, below)
 python -m worker.fill_tracklists [--dry-run] [--limit N] # top up unsettled copies (daily, fill-covers.yml)
 python -m worker.fill_covers [--dry-run]                 # look again for every coverless copy (daily)
 python -m worker.refresh_upcoming_releases [--dry-run]   # daily, upcoming-releases.yml
@@ -41,7 +41,7 @@ per-user may be published from Actions (no artifact, file or names in the log); 
 **Governing rule: every stage that measures an album is shared across the userbase and paid for
 once; every stage that decides what a person thinks of it is fitted per user.**
 
-1. **Song model** (`song_score_model.py`): LightGBM over Essentia audio features plus leave-one-out
+1. **Song model** (`worker/song_score_model.py`): LightGBM over Essentia audio features plus leave-one-out
    cluster taste features. `fit_for_user` ramps between a personal model and the pooled userbase
    model *calibrated onto the user's scale*: personal alone at ≥ `FULL_PERSONAL_SONGS` (1300) rated
    songs with audio, pooled below 20, a weighted blend between. Three classes, one `predict_frame`
@@ -91,7 +91,7 @@ quote it: change both.
 constants with the same name** for different clusterings.
 ⚠️ `TrackAudio.source`: never mix `yt_full` and `preview_30s` between training and prediction;
 30-second preview features shift.
-**Known defect:** `python song_score_model.py` crashes. Its `__main__` builds `TasteModel()` without
+**Known defect:** `python -m worker.song_score_model` crashes. Its `__main__` builds `TasteModel()` without
 `clusters=`, so `_ensemble_sim` fails on an empty `np.vstack`. `fit_for_user` passes it, so the
 nightly worker is unaffected.
 
@@ -111,7 +111,7 @@ There is no vector RAG and no embedding search. "Retrieval" means few-shot ancho
 | `theme_predictor/distinctness_predictor.predict_distinctness` | nightly worker | same | same row |
 | `theme_predictor/corpus.py` (the album corpus) | nightly worker | same | `AlbumCorpus` table + `corpus/*.json` |
 | `backend/routers/albums._classify_genre_claude` | web, background thread on import | `claude-haiku-4-5-20251001` | once per record (genre_sync) |
-| `generate_genres_lastfm.py` | genre fallback / backfill | `claude-haiku-4-5-20251001` | writes the album |
+| `backend/generate_genres_lastfm.py` | genre fallback / backfill | `claude-haiku-4-5-20251001` | writes the album |
 | `backend/routers/stats.analysis` | **web, synchronous, unbounded** | `claude-haiku-4-5-20251001` | **no** (P10) |
 | `worker/bin_blurbs.py` | by hand | `claude-opus-5-5` (effort low, 20 a request) | `data/bins/<slug>.blurbs.json` |
 

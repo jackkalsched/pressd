@@ -33,11 +33,11 @@ that remain are listed in `frontend/CLAUDE.md`.
 backend/          FastAPI web service            → Render (uvicorn backend.main:app)
 frontend/         React 19 + Vite 8 SPA          → Vercel
 mobile/           Expo SDK 57 / RN 0.86 iOS app   → TestFlight
-worker/           ML pipeline + scheduled jobs   → GitHub Actions (nightly-predict.yml etc.)
+worker/           ML pipeline + scheduled jobs   → GitHub Actions (nightly-predict.yml etc.);
+                  song_score_model.py is the LightGBM per-song model (train + inference)
 ops/launchd/      nightly audio ingest           → launchd on Jack's Mac, from a deploy clone of main
 shared/           @pressd/shared: TS consumed by both clients, no build step
 theme_predictor/  Claude album analysis; imported by the worker AND the web service
-song_score_model.py  LightGBM per-song model: train + inference
 tests/            pytest, backend only; never opens a database connection (tests/conftest.py)
 data/bins/        curated bins' source lists (<slug>.csv, .json, .blurbs.json)
 corpus/           cached per-album LLM analyses (gitignored, local only)
@@ -65,7 +65,7 @@ Worker commands are in `worker/CLAUDE.md`; the audio ingest's in `.claude/rules/
 ⚠️ **Local `.env` points at the production database** (`PG_HOST`, Supabase pooler), and `init_db()`
 runs every migration on startup. Starting uvicorn locally after adding an `ALTER TABLE` applies it to
 production. Local `.env` doesn't set `JWT_SECRET` (falls back to a public literal; Render won't start without it).
-`render.yaml` is stale (plan, env vars): don't reason about deploy config from it.
+Render's settings (plan, env vars, start command) live in its dashboard; there is no deploy file.
 
 **Env vars** (detail in `backend/CLAUDE.md`). Files: `.env` (root), `frontend/.env.local`, `mobile/.env`.
 - Backend/worker: `DATABASE_URL` or `PG_HOST`/`PG_PORT`/`PG_DB`/`PG_USER`/`PG_PASSWORD`, `JWT_SECRET`,
@@ -133,7 +133,7 @@ cd frontend && npm run typecheck && npx eslint .
 cd mobile && npm run typecheck && npx eslint .
 ```
 
-Lint baselines: web **14 problems (10 errors, 4 warnings)**; mobile **107 problems (102 errors, 5 warnings)** (mostly `react-hooks/refs` on
+Lint baselines: web **14 problems (10 errors, 4 warnings)**; mobile **104 problems (99 errors, 5 warnings)** (mostly `react-hooks/refs` on
 `useRef(...).current`: hold an `Animated.Value` in `useState(() => …)` instead). If your change
 doesn't add to those counts, you haven't regressed them. New taste-overlap code gets a test.
 

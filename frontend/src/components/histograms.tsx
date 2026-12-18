@@ -1,7 +1,7 @@
 // Song-score histograms, drawn to match the mobile app.
 //
 // Two shapes, mirroring mobile/components/ScoreHistogram.tsx and
-// mobile/components/ArtistChart.tsx: whole-point buckets for a quick read of
+// mobile/components/ScoreKdeCompare.tsx: whole-point buckets for a quick read of
 // someone's distribution, and 0.1-wide bins with a KDE overlay for an artist's
 // full spread. Both tint bars along the app's red→green score gradient
 // (songScoreColor), the same ramp the score pills use.

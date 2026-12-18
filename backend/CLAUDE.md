@@ -117,10 +117,7 @@ way; `ContactInvite` rows the user sent; the four taste tables carrying a user i
 by copy and the next nightly drops it); bins per `.claude/rules/bins.md`. **A table that gains a user
 foreign key must be added here**, or deletion fails on the constraint.
 
-One-off scripts still in the tree against the root rule (flagged, not deleted by decision yet):
-`backfill_subject_keys.py`, `backfill_review_posts.py`, `backfill_comment_posts.py`,
-`repair_missing_songs.py` (Excel-sourced), and `worker/migrate_tracks.py`. `verify_subject_keys.py` is
-the reusable fragmentation check (`.claude/rules/threads-reviews-likes.md`).
+`verify_subject_keys.py` is the reusable fragmentation check (`.claude/rules/threads-reviews-likes.md`).
 
 ## Recording identity (`trackkeys.py`, `tracklink.py`)
 
@@ -207,7 +204,7 @@ decision; Clipse and Rae Sremmurd stay artists.
   `_queue_genre_tagging` asks Claude Haiku (`_classify_genre_claude`) for a genre and three subgenres
   whenever the album lacks **either** (`_needs_genre_tagging`), filling only what's empty. Haiku is
   shown the whole taxonomy as a cached system block (about 7k tokens) and anything it answers outside
-  it is dropped (`taxonomy_subgenre`, `_clean_subgenres`). Last.fm (`generate_genres_lastfm.py`,
+  it is dropped (`taxonomy_subgenre`, `_clean_subgenres`). Last.fm (`backend/generate_genres_lastfm.py`,
   whose own Claude backfill calls the same tagger) is the fallback when Claude returns nothing or
   fails, filtered the same way; a Claude failure must never raise past it.
 - `canonical_genre` / `canonical_subgenre` stay lenient (they rewrite to the taxonomy's spelling when
@@ -215,7 +212,7 @@ decision; Clipse and Rae Sremmurd stay artists.
   must never blank a record's older tags. Stored genres from before the taxonomy (Hip-Hop, Disco,
   Funk, Afrobeats) are rewritten by `python -m backend.normalize_genres` (`--dry-run` first); one the
   taxonomy hasn't (Latin) stays until that record is re-tagged.
-  Re-tag what's off the list with `python generate_genres_lastfm.py --off-taxonomy --overwrite`
+  Re-tag what's off the list with `python -m backend.generate_genres_lastfm --off-taxonomy --overwrite`
   (`--list-only`, then `--dry-run`, then with `--backup`): one copy per record whose tags aren't all
   from the taxonomy, so one Haiku call per record. In December 2026 all 1,141 such records were re-tagged by hand onto the taxonomy (old tags in `tags_backup_offtaxonomy_2026-12-17.json`, main checkout).
 - **"Alternative" is a qualifier, never a genre** (`QUALIFIERS`, `genre_qualifier`):

@@ -158,7 +158,7 @@ def catalog_frame(con, catalog: list[dict]):
     """The song frame every user's model predicts over: copies' songs
     (album_frames) and bin records' (bin_frames) in one."""
     import pandas as pd
-    from song_score_model import album_frames, bin_frames
+    from worker.song_score_model import album_frames, bin_frames
 
     parts = [
         album_frames(con, [r["album_id"] for r in catalog if r["album_id"] > 0]),
@@ -414,7 +414,7 @@ def predict_catalog_for_user(con, session, user, catalog, frame, um, prior,
 
 def predict_catalog(only_user: int | None = None, pooled=None,
                     dry_run: bool = False, clusters=None) -> dict:
-    from song_score_model import fit_for_user, fit_pooled_model
+    from worker.song_score_model import fit_for_user, fit_pooled_model
     from backend import scoring
 
     with engine.connect() as con:
