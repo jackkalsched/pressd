@@ -307,18 +307,15 @@ def create_album(
 
 
 def _notify_rating(session: Session, background: BackgroundTasks, album: Album, rater: PressUser) -> None:
-    """Tell the rater's friends who have this record in their library — rated,
-    listening or queued, any edition — that they've rated it. On a first rating
-    only (albums._first_rating), and not when they'd rated another edition
-    before. The score stays in the app: opening it is the point."""
-    if not album.subject_key:
-        return
+    """Tell every one of the rater's friends that they've rated this record,
+    whether or not the friend has it (Jack, December 2026: it used to go only to
+    friends holding a copy). On a first rating only (albums._first_rating), and
+    not when they'd rated another edition before. The score stays in the app:
+    opening it is the point."""
     friends = session.execute(_sql("""
-        SELECT DISTINCT a.user_id FROM album a
-        JOIN friendship f ON f.status = 'accepted'
-          AND ((f.user_id_a = :me AND f.user_id_b = a.user_id) OR (f.user_id_b = :me AND f.user_id_a = a.user_id))
-        WHERE a.subject_key = :k AND a.user_id <> :me"""),
-        {"me": rater.id, "k": album.subject_key}).scalars().all()
+        SELECT CASE WHEN user_id_a = :me THEN user_id_b ELSE user_id_a END
+        FROM friendship WHERE status = 'accepted' AND (user_id_a = :me OR user_id_b = :me)"""),
+        {"me": rater.id}).scalars().all()
     for friend_id in friends:
         tokens = tokens_for_user(session, friend_id, "rating")
         if tokens:

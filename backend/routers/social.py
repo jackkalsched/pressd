@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import text as _sql
 from sqlmodel import Session, select
@@ -9,6 +9,7 @@ from ..models import Album, Friendship, Like, PressUser, Song
 from ..scoring import top_bottom_songs
 from ..blocks import blocked_ids
 from ..likes import like_states, review_posts
+from ..push import notify_like
 
 router = APIRouter(prefix="/social", tags=["social"])
 
@@ -376,6 +377,7 @@ def _like_fields(state: dict) -> dict:
 
 @router.post("/like")
 def toggle_like(
+    background: BackgroundTasks,
     album_id: int = Query(...),
     user: PressUser = Depends(current_user),
     session: Session = Depends(get_session),
@@ -402,6 +404,8 @@ def toggle_like(
         session.execute(_sql("UPDATE post SET like_count = :up, dislike_count = :down WHERE id = :p"),
                         {"up": up or 0, "down": down or 0, "p": post["id"]})
         session.commit()
+        if not post["mine"]:
+            notify_like(session, background, post["id"], user)
         return {"liked": not post["mine"], "like_count": up or 0}
     existing = session.exec(
         select(Like).where(Like.user_id == user_id, Like.album_id == album_id)

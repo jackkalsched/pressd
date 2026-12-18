@@ -90,6 +90,7 @@ NOTIFY_KINDS = {
     "reply": "notify_replies",
     "review": "notify_reviews",
     "rating": "notify_ratings",
+    "like": "notify_likes",
 }
 
 
@@ -167,3 +168,36 @@ def send_push(tokens: list[str], title: str, body: str, data: dict[str, str]) ->
             print(f"[push] send errored for …{t[-10:]}: {e}")
 
     _prune(dead)
+
+
+def notify_like(session: Session, background, post_id: int, liker) -> None:
+    """Tell a post's author that someone liked it — a thread up-vote, or a
+    review liked from the feeds, which is the same up-vote.
+
+    Called only when a like lands (not on an unlike, a down-vote or a repeat),
+    never for your own post, and not between people who've blocked each other.
+    Jack asked for it in December 2026, reversing the earlier "never 'your post
+    was liked'" line; it has its own switch so it costs nobody who doesn't want it.
+    shortcut: unliking and liking again sends again, since an unlike deletes the
+    row; record sent pairs if anyone notices.
+    """
+    from .blocks import is_blocked
+    from .models import Post, Thread
+    post = session.get(Post, post_id)
+    if not post or post.user_id is None or post.user_id == liker.id or post.deleted_at:
+        return
+    if is_blocked(session, post.user_id, liker.id):
+        return
+    tokens = tokens_for_user(session, post.user_id, "like")
+    if not tokens:
+        return
+    thread = session.get(Thread, post.thread_id)
+    noun = "review" if post.kind == "review" else "reply" if post.parent_id else "post"
+    background.add_task(
+        send_push, tokens,
+        f"{liker.name} liked your {noun}",
+        f"On {thread.title}. Tap to see it.",
+        # The reply push's payload, so a tap opens the same room.
+        {"kind": "like", "subject_type": thread.subject_type, "artist": thread.subtitle or "",
+         "album": thread.title, "title": thread.title, "thread_id": thread.id, "post_id": post.id},
+    )

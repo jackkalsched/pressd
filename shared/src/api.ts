@@ -1606,8 +1606,10 @@ export interface NotificationPrefs {
   replies: boolean
   /** A friend's first review of a record you've rated. */
   reviews: boolean
-  /** A friend's first rating of a record in your library. */
+  /** A friend's first rating of any record. */
   ratings: boolean
+  /** Someone liking your post or reply in a thread. */
+  likes: boolean
 }
 
 export async function fetchNotificationPrefs(): Promise<NotificationPrefs> {

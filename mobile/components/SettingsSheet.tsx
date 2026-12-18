@@ -71,7 +71,8 @@ const NOTIFY_ROWS: { key: keyof NotificationPrefs; label: string }[] = [
   { key: 'friends', label: 'Friend requests' },
   { key: 'replies', label: 'Replies to your posts' },
   { key: 'reviews', label: 'Friends reviewing records you’ve rated' },
-  { key: 'ratings', label: 'Friends rating records you have' },
+  { key: 'ratings', label: 'Friends rating records' },
+  { key: 'likes', label: 'Likes on your posts' },
 ]
 
 const APPEARANCES: { key: AppearancePref; label: string }[] = [

@@ -32,7 +32,7 @@ from ..deps import authorize_thread, current_user, public_user, thread_access
 from ..models import Album, Post, PostLike, PostReaction, PostReport, PressUser, Song, Thread
 from ..reactions import is_emoji, reaction_states
 from ..threads import _recount, display_for, get_or_create_thread, thread_summary
-from ..push import send_push, tokens_for_user
+from ..push import notify_like, send_push, tokens_for_user
 from ..trackkeys import subject_key_album
 from ..threads import SPOILER_FLAGS_TO_BLUR
 from ..blocks import BLOCKED_SQL, is_blocked
@@ -477,9 +477,9 @@ def create_reply(
     session.refresh(reply)
 
     # Someone answered you: the one thing worth interrupting a person for
-    # (.claude/rules/threads-reviews-likes.md). Deliberately not "someone liked your post" or
-    # "new activity in a thread you read" — those are how a music app turns
-    # into a notification you swipe away without reading.
+    # (.claude/rules/threads-reviews-likes.md). Deliberately not "new activity in
+    # a thread you read", which is how a music app turns into a notification you
+    # swipe away without reading. Likes have their own push (push.notify_like).
     #
     # Tokens are read here, while the session is open; the send runs after the
     # response so a slow call to Google cannot hold up the reply, and a failed
@@ -669,6 +669,7 @@ class Vote(BaseModel):
 def vote_post(
     post_id: int,
     payload: Vote,
+    background: BackgroundTasks,
     user: PressUser = Depends(current_user),
     session: Session = Depends(get_session),
 ):
@@ -712,6 +713,8 @@ def vote_post(
     post.like_count, post.dislike_count = up or 0, down or 0
     session.add(post)
     session.commit()
+    if want == 1:
+        notify_like(session, background, post_id, user)
     return {"my_vote": want, "like_count": post.like_count, "dislike_count": post.dislike_count}
 
 

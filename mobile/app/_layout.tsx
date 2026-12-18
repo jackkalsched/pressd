@@ -99,6 +99,8 @@ function RootNavigator() {
     return attachPushListeners((data) => {
       switch (data?.kind) {
         case 'reply':
+        // A like on your post opens its room, as a reply does.
+        case 'like':
         // A friend's review opens the record's room, as a reply does.
         case 'review':
           if (!data.subject_type) return
