@@ -6,6 +6,8 @@ name: CI
 # No secrets, on purpose: this repository is public, the tests never open a
 # database (tests/conftest.py), and importing backend.main doesn't connect.
 # JWT_SECRET is a dummy so nothing falls back to the public literal.
+# DATABASE_URL is a dummy too: backend/database.py builds its (lazy) engine on
+# import and refuses to without one; port 1 on localhost has nothing listening.
 #
 # Lint has a baseline of existing problems. Each lint step counts errors plus
 # warnings and fails only when the count rises above it; lower the number here
@@ -22,6 +24,7 @@ jobs:
     timeout-minutes: 15
     env:
       JWT_SECRET: ci-dummy-secret
+      DATABASE_URL: postgresql://ci@127.0.0.1:1/ci
     steps:
       - uses: actions/checkout@v4
 
