@@ -1,0 +1,82 @@
+name: CI
+
+# The Verify commands from the root CLAUDE.md, on every pull request and every
+# push to main. It is the gate branch protection's "require status checks" points at.
+#
+# No secrets, on purpose: this repository is public, the tests never open a
+# database (tests/conftest.py), and importing backend.main doesn't connect.
+# JWT_SECRET is a dummy so nothing falls back to the public literal.
+#
+# Lint has a baseline of existing problems. Each lint step counts errors plus
+# warnings and fails only when the count rises above it; lower the number here
+# (and in CLAUDE.md) when you fix some.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      JWT_SECRET: ci-dummy-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Tests
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+        run: python -m pytest tests -q -p no:warnings
+
+      - name: Import the app
+        run: python -c "import backend.main"
+
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Web typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Web lint (baseline 14)
+        working-directory: frontend
+        run: |
+          npx eslint . -f json -o "$RUNNER_TEMP/eslint.json" || true
+          npx eslint . || true
+          n=$(jq '[.[] | .errorCount + .warningCount] | add' "$RUNNER_TEMP/eslint.json")
+          echo "$n problems, baseline 14"
+          [ "$n" -le 14 ]
+
+      - name: Mobile typecheck
+        if: ${{ !cancelled() }}
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Mobile lint (baseline 107)
+        if: ${{ !cancelled() }}
+        working-directory: mobile
+        run: |
+          npx eslint . -f json -o "$RUNNER_TEMP/eslint.json" || true
+          npx eslint . || true
+          n=$(jq '[.[] | .errorCount + .warningCount] | add' "$RUNNER_TEMP/eslint.json")
+          echo "$n problems, baseline 107"
+          [ "$n" -le 107 ]
