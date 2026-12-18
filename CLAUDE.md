@@ -137,6 +137,10 @@ Lint baselines: web **14 problems (10 errors, 4 warnings)**; mobile **107 proble
 `useRef(...).current`: hold an `Animated.Value` in `useState(() => …)` instead). If your change
 doesn't add to those counts, you haven't regressed them. New taste-overlap code gets a test.
 
+CI (`.github/workflows/ci.yml`) runs all of these on every pull request and push to `main`, with no
+secrets and no database. Each lint step fails only when its count rises above the baseline; when you
+lower a count, lower it in both the workflow and here.
+
 ## Where the next feature goes
 
 | Change | Start here |
