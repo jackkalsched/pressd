@@ -63,6 +63,8 @@ file is listed in the root `CLAUDE.md`'s index.
   before a growth push). Blocking hides each other's posts and replies (`BLOCKED_SQL`).
 - Reply notifications only for someone replying to you ("Tap to see what they said.", never the text);
   `create_reply` fires the push on a background task so a slow call can't delay or fail the reply.
+  A like landing on your post, reply or review sends a `like` push (`push.notify_like`,
+  `.claude/rules/profiles-social.md`).
 - Discussions are never in `routers/public.py`.
 
 ## Who may read (`deps.thread_access` / `authorize_thread`)
