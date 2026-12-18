@@ -215,6 +215,9 @@ decision; Clipse and Rae Sremmurd stay artists.
   must never blank a record's older tags. Stored genres from before the taxonomy (Hip-Hop, Disco,
   Funk, Afrobeats) are rewritten by `python -m backend.normalize_genres` (`--dry-run` first); one the
   taxonomy hasn't (Latin) stays until that record is re-tagged.
+  Re-tag what's off the list with `python generate_genres_lastfm.py --off-taxonomy --overwrite`
+  (`--list-only`, then `--dry-run`, then with `--backup`): one copy per record whose tags aren't all
+  from the taxonomy, so one Haiku call per record. In December 2026 all 1,141 such records were re-tagged by hand onto the taxonomy (old tags in `tags_backup_offtaxonomy_2026-12-17.json`, main checkout).
 - **"Alternative" is a qualifier, never a genre** (`QUALIFIERS`, `genre_qualifier`):
   `canonical_genre("Alternative")` is None, the tagger is told the catalog said it so it picks the
   genre it qualifies, and a bare "Alternative" subgenre is tied to the genre ("Alternative Rock") by

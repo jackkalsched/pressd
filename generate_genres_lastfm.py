@@ -292,6 +292,7 @@ def run(
     backup: str | None = None,
     list_only: bool = False,
     restore: str | None = None,
+    off_taxonomy: bool = False,
 ):
     from dotenv import load_dotenv
     load_dotenv(Path(__file__).parent / ".env")
@@ -347,12 +348,26 @@ def run(
         if limit:
             q = q.limit(limit)
         albums = session.exec(q).all()
+        if off_taxonomy:
+            # One copy per record whose tags aren't all from the taxonomy: every copy of a
+            # record shares one set of tags (genre_sync), so one call re-tags the record.
+            from backend.genres import GENRES, SUBGENRES
+            def on_list(a):
+                subs = [x for x in (a.sub_genre1, a.sub_genre2, a.sub_genre3) if x]
+                return a.genre in GENRES and subs and all(x in SUBGENRES for x in subs)
+            seen, picked = set(), []
+            for a in albums:
+                if a.subject_key in seen: continue
+                seen.add(a.subject_key)
+                if not on_list(a): picked.append(a)
+            albums = picked
 
         print(f"Selected {len(albums)} album(s).\n")
 
         # Built from the whole table, not the selection: the tag vocabulary is
         # shared app-wide — charts filter on it across users.
         canon = _subgenre_canon(session)
+        from backend.genres import SUBGENRES as SUBGENRES_ON_LIST
 
         # Snapshot before touching anything. An LLM re-classification is not
         # reversible from the values it produces, and these rows are shared —
@@ -394,6 +409,10 @@ def run(
                 try:
                     tags = get_tags_for_album(alb.id, alb.artist, alb.album_name)
                     genre, _ = infer_genres(tags)
+                    # Last.fm votes free-form names ("Hip-Hop"); keep only a taxonomy genre,
+                    # as the app's own fallback does.
+                    from backend.genres import taxonomy_genre
+                    genre = taxonomy_genre(genre)
                     subgenres = []
                 except Exception:
                     failed += 1
@@ -408,7 +427,9 @@ def run(
             # breakdown counts an album once per *distinct* subgenre, so
             # ["Dream pop", "Dream Pop"] collapsing to one is correct.
             subgenres = list(dict.fromkeys(
-                _tidy_subgenre(s, canon) for s in subgenres if s and s.strip()
+                # A taxonomy name is already the spelling; folding it onto an older
+                # variant in the table would take it back off the list.
+                s if s in SUBGENRES_ON_LIST else _tidy_subgenre(s, canon) for s in subgenres if s and s.strip()
             ))
 
             sub1 = subgenres[0] if len(subgenres) > 0 else None
@@ -441,6 +462,11 @@ def run(
                     alb.sub_genre2 = sub2
                 if (overwrite or not alb.sub_genre3) and sub3 is not None:
                     alb.sub_genre3 = sub3
+                if off_taxonomy and not via_fallback and subgenres:
+                    # Claude answered from the list with fewer than three: an older
+                    # off-list tag left in a later slot would keep the record off it.
+                    for slot, val in (("sub_genre2", sub2), ("sub_genre3", sub3)):
+                        if val is None: setattr(alb, slot, None)
                 session.add(alb)
             updated += 1
 
@@ -474,6 +500,8 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, help="cap how many albums are touched")
     parser.add_argument("--backup", help="write prior tag values to this JSON before writing")
     parser.add_argument("--restore", help="put back tag values from a --backup JSON")
+    parser.add_argument("--off-taxonomy", action="store_true",
+                        help="one copy per record whose tags aren't all from backend/genre_taxonomy.txt")
     parser.add_argument("--list-only", action="store_true",
                         help="print the selected albums and exit; no classifier calls, no writes")
     args = parser.parse_args()
@@ -489,4 +517,5 @@ if __name__ == "__main__":
         backup=args.backup,
         list_only=args.list_only,
         restore=args.restore,
+        off_taxonomy=args.off_taxonomy,
     )
