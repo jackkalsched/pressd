@@ -32,8 +32,10 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: requirements*.txt
 
-      - run: pip install -r requirements.txt pytest  # pytest stays off the web service
+      # Worker deps too: tests import worker modules (test_bin_catalog). pytest stays off the web service.
+      - run: pip install -r requirements.txt -r requirements-worker.txt pytest
 
       - name: Tests
         env:
