@@ -526,7 +526,7 @@ function LockedRoom({
                   </Text>
                 )}
               </View>
-              <Text style={styles.postBody} numberOfLines={4}>{p.body}</Text>
+              <Text style={styles.postBody} numberOfLines={4}><MentionText body={p.body} mentions={p.mentions} /></Text>
             </View>
           ))}
           </MaskedView>
@@ -916,7 +916,7 @@ function PostRow({
             <Avatar name={preview.author?.name ?? '?'} avatarUrl={preview.author?.avatarUrl} size={18} />
             <Text style={styles.previewAuthor} numberOfLines={1}>{preview.author?.name ?? 'Unknown'}</Text>
           </Pressable>
-          <Text style={styles.previewBody} numberOfLines={2}>{preview.body}</Text>
+          <Text style={styles.previewBody} numberOfLines={2}><MentionText body={preview.body} mentions={preview.mentions} /></Text>
           {post.replyCount > 1 && (
             <Text style={styles.previewMore}>View all {post.replyCount} replies</Text>
           )}

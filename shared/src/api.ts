@@ -2454,6 +2454,7 @@ export interface ThreadPreviewPost {
   truncated: boolean
   createdAt: string | null
   author: { id: number; name: string; avatarUrl: string | null; score: number | null }
+  mentions: MentionedUser[]
 }
 
 export interface ThreadPreview {
@@ -2478,6 +2479,7 @@ export async function fetchThreadPreview(ref: SubjectRef): Promise<ThreadPreview
         body: (p.body as string) ?? '',
         truncated: !!p.truncated,
         createdAt: (p.created_at as string | null) ?? null,
+        mentions: ((p.mentions as Record<string, unknown>[] | undefined) ?? []).map(toMentioned),
         author: {
           id: a.id as number,
           name: (a.name as string) ?? 'Unknown',

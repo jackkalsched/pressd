@@ -227,7 +227,7 @@ def thread_preview(
                " + (SELECT COUNT(*) FROM post r WHERE r.parent_id = p.id"
                "   AND r.created_at > NOW() - INTERVAL '7 days')")
     rows = session.execute(_sql(f"""
-        SELECT p.id, p.user_id, p.body, p.created_at
+        SELECT p.id, p.user_id, p.body, p.created_at, p.mention_ids
         FROM post p JOIN thread t ON t.id = p.thread_id
         WHERE t.subject_type = :s AND t.subject_key = :k
           AND p.parent_id IS NULL AND p.kind = 'review'
@@ -254,8 +254,13 @@ def thread_preview(
             "SELECT user_id, score FROM album WHERE subject_key = :k AND status = 'rated'"
             " AND score IS NOT NULL AND user_id IN :ids"),
             {"k": key, "ids": tuple(authors)}).fetchall()}
+    # @names stay links here too (Jack, December 2026): seeing who a review
+    # talks to gives nothing of the record away.
+    mention_ids = {r[0]: load_ids(r[4]) for r in rows}
+    mentioned = mentioned_users(session, mention_ids)
+    hidden = blocked_ids(session, user.id) if mentioned else set()
     posts = []
-    for pid, uid, body, created_at in rows:
+    for pid, uid, body, created_at, _ in rows:
         if uid not in authors:
             continue
         text, truncated = clip_body(body)
@@ -265,6 +270,7 @@ def thread_preview(
             "truncated": truncated,
             "created_at": created_at.isoformat() if created_at else None,
             "author": {**public_user(authors[uid]), "score": scores.get(uid)},
+            "mentions": [mentioned[m] for m in mention_ids[pid] if m in mentioned and m not in hidden],
         })
 
     copy_sql = """

@@ -421,7 +421,7 @@ function LockedRoom({ subject, reason }: { subject: SubjectRef; reason: string |
                   )}
                 </div>
                 <p className="pl-[42px] text-[14.5px] text-(--c-111) leading-relaxed whitespace-pre-wrap break-words line-clamp-4 m-0">
-                  {p.body}
+                  <MentionText body={p.body} mentions={p.mentions} />
                 </p>
               </div>
             ))}

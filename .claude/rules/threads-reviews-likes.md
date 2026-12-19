@@ -86,7 +86,9 @@ file is listed in the root `CLAUDE.md`'s index.
   in text order, as `Post.mention_ids` (JSON ids, no foreign key: a deleted account drops out on
   read). Anyone else's @name stays plain text. Every post payload carries `mentions`
   (`public_user`, minus anyone blocked with the viewer); both apps draw those @names as profile links
-  (`MentionText`, over `splitMentions`). A trailing "." is punctuation. `MENTION_RE` is restated in
+  (`MentionText`, over `splitMentions`), the locked preview's reviews included (`GET /threads/preview`
+  carries `mentions` too: who a review talks to gives nothing away; web's preview cards are links, so
+  there a name is a span that opens the profile, `inLink`). A trailing "." is punctuation. `MENTION_RE` is restated in
   `shared/src/mentions.ts`: change both. Reviews and mirrored copy comments aren't resolved.
 - **A reply starts addressed to the post's author** (`replyDraft`: "@name ", not on your own post,
   not over something already typed, not for an older name that isn't a username; Jack, December 2026).

@@ -19,6 +19,7 @@ import { useOpenProfile } from '../lib/useOpenProfile'
 import { threadKey } from '../lib/refresh'
 import { colors, fonts, spacing, NUM_SCALE_CAP, scoreColor, useColors } from '../theme/tokens'
 import Avatar from './Avatar'
+import { MentionText } from './Mentions'
 
 export default function AlbumThoughts({
   album,
@@ -131,7 +132,7 @@ export default function AlbumThoughts({
               </Text>
             )}
           </View>
-          <Text style={styles.previewBody} numberOfLines={3}>{p.body}</Text>
+          <Text style={styles.previewBody} numberOfLines={3}><MentionText body={p.body} mentions={p.mentions} /></Text>
         </Pressable>
       ))}
       <Pressable
