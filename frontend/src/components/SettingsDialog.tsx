@@ -302,7 +302,7 @@ export default function SettingsDialog({ mode, onClose }: { mode: SettingsMode; 
       <div className="absolute inset-0 bg-black/30 backdrop-blur-sm fade-in" onClick={onClose} />
       <div className="relative bg-(--c-fff) border border-(--c-e2e2e2) rounded-2xl p-6 w-full max-w-sm mx-4 shadow-xl pop-in max-h-[88vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="m-0 flex items-center gap-1 text-(--c-111) font-semibold">
+          <h2 className="title-sheet m-0 flex items-center gap-1 text-(--c-111)">
             {!editing && blockedOpen && (
               <button onClick={() => setBlockedOpen(false)} aria-label="Back to Settings" className="-ml-1 text-(--c-57534e) hover:text-(--c-111)">
                 <ChevronLeft size={18} />

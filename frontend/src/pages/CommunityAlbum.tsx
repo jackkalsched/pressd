@@ -276,7 +276,7 @@ export default function CommunityAlbum() {
                   <Cover artUrl={null} seed={shown.artist} size={380} radius={0} fontSize={120} />
                 )}
               </div>
-              <h1 className="font-title m-0 mt-6 text-[34px] font-bold leading-tight text-(--c-1c1917)">{shown.album_name}</h1>
+              <h1 className="title-album m-0 mt-6 text-(--c-1c1917)">{shown.album_name}</h1>
               <p className="m-0 mt-1.5 text-[15px] text-(--c-57534e)">
                 <Link to={`/artist/${encodeURIComponent(shown.artist)}?mode=pressd`} className="font-title font-bold text-(--c-1c1917) hover:text-(--c-2d6a4f) hover:underline underline-offset-2">
                   {shown.artist}

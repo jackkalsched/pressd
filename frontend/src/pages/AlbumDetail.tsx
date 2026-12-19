@@ -451,7 +451,7 @@ export default function AlbumDetail() {
                   </Link>
                 )}
               </div>
-              <h1 className="font-title m-0 mt-6 text-[34px] font-bold leading-tight text-(--c-1c1917)">{album.albumName}</h1>
+              <h1 className="title-album m-0 mt-6 text-(--c-1c1917)">{album.albumName}</h1>
               <p className="m-0 mt-1.5 text-[15px] text-(--c-57534e)">
                 {artists.map((name, i, arr) => (
                   <span key={name}>

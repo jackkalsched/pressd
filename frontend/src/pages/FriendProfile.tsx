@@ -313,9 +313,9 @@ export default function FriendProfile() {
         {/* Top-aligned, with its own gap under the banner: aligned to the
             bottom, room above the name would also drag the avatar down. */}
         <div className="min-w-0 flex-1 pt-4 md:pt-6">
-          {/* Line height 1.2, not 1: `truncate` clips to the line box, and
-              Playfair's descenders (the j, g, y) hang below a 1.0 line. */}
-          <h1 className="font-title m-0 truncate pb-[0.06em] text-[40px] font-bold leading-[1.2] tracking-tight text-(--c-1c1917) md:text-[56px]">
+          {/* title-name's line height stays near 1.2, not 1: `truncate` clips
+              to the line box, and descenders (the j, g, y) hang below a 1.0 line. */}
+          <h1 className="title-name m-0 truncate pb-[0.06em] text-(--c-1c1917)">
             {person.name}
           </h1>
           <p className="m-0 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] text-(--c-8a7f72)">

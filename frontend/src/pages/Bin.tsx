@@ -231,7 +231,7 @@ export default function Bin() {
         {/* Centred under the fan: the bare Pressd mark, the title, your progress. */}
         <div className="mx-auto mb-10 flex max-w-3xl flex-col items-center text-center">
           {data.kind === 'curated' && <span className="mb-1" title="A Pressd bin"><PressdMark size={48} /></span>}
-          <h1 className="m-0 font-title text-[40px] md:text-[52px] leading-[1.05] font-black text-(--c-1c1917)">{data.title}</h1>
+          <h1 className="m-0 title-bin text-(--c-1c1917)">{data.title}</h1>
           {data.kind === 'user' && (
             <p className="m-0 mt-3 flex items-center gap-2 text-[14px] text-(--c-57534e)">
               {data.owner ? (

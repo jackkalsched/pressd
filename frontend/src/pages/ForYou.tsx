@@ -322,7 +322,7 @@ export default function ForYou() {
           {/* header */}
           <header className="mb-7 flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-title m-0 text-[40px] leading-none font-bold">For You</h1>
+              <h1 className="title-tab m-0">For You</h1>
               <p className="mt-2.5 text-[15px] text-(--c-8a7f72)">
                 {greeting}{firstName ? `${greetingJoin}${firstName}` : ''}. Here&rsquo;s what&rsquo;s moving on Pressd this week.
               </p>

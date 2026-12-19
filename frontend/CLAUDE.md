@@ -48,8 +48,18 @@ Web ports of mobile screens use the full desktop width (For You's pattern), not 
 
 - Body text **Onest** (`--font-body`, Google Fonts).
 - Titles (page and album titles, names, the artist line under an album title, dialog headings) in
-  **Allo**, sharp: `.font-title` / `--font-title`, the variable font self-hosted from
-  `public/fonts/AlloVariable.woff2`, roundness axis `ROND` 0, optical sizing on, tight tracking.
+  **Pressd Display**, iPhone's own title face (`mobile/CLAUDE.md`): the same files as woff2,
+  `public/fonts/PressdDisplay-{Bold,ExtraBold}.woff2` (700, and 800 for `font-black`), untracked.
+  `.font-title` / `--font-title` gives the face at the element's own size; a font change goes to both
+  apps' files.
+- **Page titles use the `title-*` classes** (`index.css`, components layer), each restating one
+  iPhone style in points as pixels: `title-tab` (For You, Charts, Social, Library, Rankings: 40, 800,
+  +0.5px), `title-screen` (Bins, Upcoming: 28/34, 700), `title-tag` (genre board: 34, 800, +0.5px),
+  `title-bin` (32/38, 800), `title-album` (26, 700), `title-name` (a profile: 25/31, 800, +0.2px),
+  `title-artist` (700, sized by `artistNameSize`, iPhone's `nameSize` steps), `title-sheet`
+  (Settings: 22, 700). Album and profile names step up at `md` (34; 40/48), beside a desktop-sized
+  cover or avatar. A change to an iPhone title style changes its class (change both); a new page
+  title takes a class, not size utilities.
 - **Scores** in **Bricolage Grotesque 800** (`--font-figures`, a subset to digits and number
   punctuation, `public/fonts/BricolageGrotesque-800-figures.woff2`), loaded by `unicode-range` ahead of
   Playfair in `.font-display`: a score's figures are Bricolage while words in that class stay

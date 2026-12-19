@@ -517,6 +517,7 @@ export default function ArtistPage() {
 }
 
 // Long names would otherwise wrap to three lines and push the hero open.
+// The web hero uses the same steps (ArtistPage artistNameSize): change both.
 function nameSize(name: string): number {
   if (name.length > 22) return 28
   if (name.length > 14) return 34

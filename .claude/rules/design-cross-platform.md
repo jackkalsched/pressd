@@ -62,6 +62,10 @@ share sheet. Loads when you touch these files on either side. Every family file 
 - **A taste overlap is coloured on the score scale** via `overlapScore(percent)` (0% → 1 red, 100% →
   10 green), drawn by each platform's score colour so it follows dark mode. Never a fixed green.
 - Every score is drawn in the figures face (web `.font-display`, iPhone `fonts.display`).
+- **Titles are one face on both:** Pressd Display (iPhone `fonts.display` / `displayBlack` from
+  `mobile/assets/fonts/PressdDisplay-*.ttf`; web the same files as woff2 in `frontend/public/fonts`).
+  Web's `title-*` classes restate iPhone's page-title styles (`frontend/CLAUDE.md`, Type): a change to
+  one platform's title size, weight or tracking changes the other's.
 
 ## Waiting: the spinning record (`VinylSpinner`, one per platform)
 

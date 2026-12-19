@@ -12,12 +12,12 @@
    is a picture people post, and keeps its literal colours. */
 :root {
   /* Body text in Onest (Google Fonts, SIL OFL 1.1; November 2026); titles in
-     sharp Allo (.font-title). */
+     Pressd Display (.font-title), iPhone's title face. */
   --font-body: 'Onest', 'Plus Jakarta Sans', system-ui, sans-serif;
   /* Heated Discussions' room meter: the band's strength at the mean, and its glow. */
   --meter-band: 90%;
   --meter-glow: 60%;
-  --font-title: 'Allo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-title: 'Pressd Display', 'Plus Jakarta Sans', system-ui, sans-serif;
   color-scheme: light;
   /* A score's colour (types.ts songScoreColor): the hue is the score's, the
      saturation and lightness the page's. */
@@ -457,14 +457,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Allo (Josh Puckett, SIL OFL 1.1 — fonts/Allo-OFL.txt), the variable font:
-   weight 100–900, optical size 9–32, roundness — the titles' face (.font-title),
-   sharp. Body text is Onest (--font-body). */
+/* Pressd Display: iPhone's title face, the same files (mobile/assets/fonts,
+   converted to woff2): Allo (Josh Puckett, SIL OFL 1.1 — fonts/Allo-OFL.txt)
+   instanced sharp at optical size 28, weights 700 and 800, with Bricolage
+   Grotesque 800's digits merged in (fonts/PressdDisplay-README.txt). Two weights
+   only: a lighter title takes the 700, font-black the 800. */
 @font-face {
-  font-family: 'Allo';
-  src: url('/fonts/AlloVariable.woff2') format('woff2-variations'),
-       url('/fonts/AlloVariable.woff2') format('woff2');
-  font-weight: 100 900;
+  font-family: 'Pressd Display';
+  src: url('/fonts/PressdDisplay-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pressd Display';
+  src: url('/fonts/PressdDisplay-ExtraBold.woff2') format('woff2');
+  font-weight: 800 900;
   font-style: normal;
   font-display: swap;
 }
@@ -522,21 +530,50 @@ body {
   font-synthesis-weight: none;
 }
 
-/* Titles (November 2026): page titles, album titles, names and dialog headings
-   — the element's own size and weight in Allo, sharp (roundness 0), its display
-   cut at large sizes through optical sizing, and tight tracking. Scores, quotes and review text stay in Playfair
-   (.font-display). An album named inside a title keeps the house rule: Playfair
-   italic, which reads against the sharp sans. */
+/* Titles: page titles, album titles, names and dialog headings in Pressd
+   Display, untracked, as iPhone sets them (fonts.display). An album named inside
+   a title keeps the house rule: Playfair italic, which reads against the sharp
+   sans. */
 .font-title {
   font-family: var(--font-title);
-  font-optical-sizing: auto;
-  font-variation-settings: 'ROND' 0;
-  letter-spacing: -0.025em;
+  font-synthesis-weight: none;
 }
 .font-title i {
   font-family: 'Playfair Display', Georgia, serif;
   font-style: italic;
   letter-spacing: 0;
+}
+
+/* The page titles, each iPhone's style for the same screen in points as CSS
+   pixels (change both): face, weight, size, line height (normal where iPhone
+   leaves it to the font) and tracking. Heroes that sit beside a desktop-sized
+   cover or avatar step up at md. In the components layer, so a page's own
+   utilities (margins, colour, truncation) still apply. */
+@layer components {
+.title-tab, .title-screen, .title-tag, .title-bin, .title-album, .title-name, .title-artist, .title-sheet {
+  font-family: var(--font-title);
+  font-synthesis-weight: none;
+}
+/* For You, Charts, Social, Library, Rankings: the tab screens' title (index.tsx `title`). */
+.title-tab { font-size: 40px; line-height: normal; font-weight: 800; letter-spacing: 0.5px; }
+/* Bins, Upcoming (bins/index.tsx, upcoming.tsx `title`). */
+.title-screen { font-size: 28px; line-height: 34px; font-weight: 700; }
+/* A genre board (genre/[tag].tsx `title`). */
+.title-tag { font-size: 34px; line-height: normal; font-weight: 800; letter-spacing: 0.5px; }
+/* A bin (bins/[slug].tsx `title`). */
+.title-bin { font-size: 32px; line-height: 38px; font-weight: 800; }
+/* An album's name (album/[id].tsx `albumName`). */
+.title-album { font-size: 26px; line-height: normal; font-weight: 700; }
+/* A person's name (ProfileBanner `name`). */
+.title-name { font-size: 25px; line-height: 31px; font-weight: 800; letter-spacing: 0.2px; }
+/* An artist's name (artist/[name].tsx `artist`), its size by length (artistNameSize). */
+.title-artist { line-height: normal; font-weight: 700; }
+/* Settings and the sheets' headings (SettingsSheet `sheetTitle`). */
+.title-sheet { font-size: 22px; line-height: normal; font-weight: 700; }
+@media (min-width: 48rem) {
+  .title-album { font-size: 34px; }
+  .title-name { font-size: 40px; line-height: 48px; letter-spacing: 0.3px; }
+}
 }
 
 /* Wide and heavy, for the shelf's name alone. */

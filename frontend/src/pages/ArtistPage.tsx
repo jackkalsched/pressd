@@ -216,6 +216,13 @@ function buildStats(data: Awaited<ReturnType<typeof fetchArtistDetail>>) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/** The artist's name size by its length: iPhone's `nameSize` (artist/[name].tsx), change both. */
+function artistNameSize(name: string): number {
+  if (name.length > 22) return 28
+  if (name.length > 14) return 34
+  return 44
+}
+
 export default function ArtistPage() {
   const { name } = useParams<{ name: string }>()
   const navigate  = useNavigate()
@@ -320,7 +327,7 @@ export default function ArtistPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 mb-10">
         <div className="rise-in" style={stagger(0)}>
-          <h1 className="font-title m-0 text-[40px] font-bold leading-tight text-(--c-1c1917)">{data.artist}</h1>
+          <h1 className="title-artist m-0 text-(--c-1c1917)" style={{ fontSize: artistNameSize(data.artist) }}>{data.artist}</h1>
           {/* A library's page counts what it has rated; the pooled page leads
               with how much of Pressd's listening the artist accounts for. */}
           {mode === 'pressd' ? (

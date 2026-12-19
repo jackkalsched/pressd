@@ -317,7 +317,7 @@ export default function Ratings({ embedded = false }: { embedded?: boolean } = {
         {/* Header */}
         {!embedded && (
           <div className="flex items-center justify-between mb-5">
-            <h1 className="font-title text-3xl font-bold text-(--c-1c1917)">Rankings</h1>
+            <h1 className="title-tab text-(--c-1c1917)">Rankings</h1>
             {tab === 'albums' && (
               <span className="text-(--c-a8998a) text-sm">{sorted.length} albums</span>
             )}
