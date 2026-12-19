@@ -16,6 +16,7 @@ import { songScoreColor } from '../types'
 import { threadKey, threadPath } from '../lib/threads'
 import { stagger } from '../lib/format'
 import Avatar from './Avatar'
+import { MentionText } from './Mentions'
 import { SECTION_LABEL } from './albumView'
 
 const SHOWN = 3
@@ -96,7 +97,7 @@ export default function ThreadPreview({ album, artist, index = 0 }: {
                   )}
                 </div>
                 <p className={`m-0 mt-1.5 line-clamp-3 break-words text-[13.5px] leading-snug ${p.isSpoiler ? 'italic text-(--c-a8998a)' : 'text-(--c-44403c)'}`}>
-                  {p.isSpoiler ? 'Marked as a spoiler' : p.body}
+                  {p.isSpoiler ? 'Marked as a spoiler' : <MentionText body={p.body} mentions={p.mentions} inLink />}
                 </p>
                 {(p.likeCount > 0 || p.replyCount > 0) && (
                   <div className="mt-1.5 flex items-center gap-3.5 text-[11.5px] font-semibold text-(--c-a8998a) tabular-nums">
@@ -163,7 +164,7 @@ export function LockedPreviewPosts({ album, artist, index = 0, className = '' }:
                 </span>
               )}
             </div>
-            <p className="m-0 mt-1.5 line-clamp-3 break-words text-[13.5px] leading-snug text-(--c-44403c)">{p.body}</p>
+            <p className="m-0 mt-1.5 line-clamp-3 break-words text-[13.5px] leading-snug text-(--c-44403c)"><MentionText body={p.body} mentions={p.mentions} inLink /></p>
           </Link>
         </li>
       ))}

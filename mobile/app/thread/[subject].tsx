@@ -39,6 +39,8 @@ import Avatar from '../../components/Avatar'
 import FullReviewSheet from '../../components/FullReviewSheet'
 import { useOpenProfile } from '../../lib/useOpenProfile'
 import ReactionBar from '../../components/ReactionBar'
+import { MentionText, useMentionPicker } from '../../components/Mentions'
+import { replyDraft as addressedTo } from '@pressd/shared/mentions'
 import VoteButtons, { ReplyBubble } from '../../components/VoteButtons'
 import { threadKey } from '../../lib/refresh'
 import { FlightTarget, useFlightLand, useFlightPhase } from '../../components/CoverFlight'
@@ -172,6 +174,9 @@ export default function ThreadScreen() {
     onError: (e: Error) => Alert.alert('Could not post', e.message),
   })
 
+  const postPicker = useMentionPicker(threadId, draft, setDraft)
+  const replyPicker = useMentionPicker(threadId, replyDraft, setReplyDraft)
+
   const posts = page?.posts ?? []
   const locked = meta && !meta.canRead
 
@@ -288,7 +293,9 @@ export default function ThreadScreen() {
                     onLayoutY={p.id === linkedPost ? (y) => scrollToPost(p.id, y) : undefined}
                     onChanged={invalidate}
                     onReply={(post) => {
-                      if (replyTo?.id !== post.id) setReplyDraft('')
+                      // A reply starts addressed to the post's author; your own
+                      // post isn't addressed to you (canDelete is true only on yours).
+                      if (replyTo?.id !== post.id) setReplyDraft(addressedTo('', post.canDelete ? null : post.author?.name))
                       setReplyTo(post)
                     }}
                     replyBox={replyTo?.id === p.id ? (
@@ -301,11 +308,13 @@ export default function ThreadScreen() {
                             <Text style={styles.replyCancel}>Cancel</Text>
                           </Pressable>
                         </View>
+                        {replyPicker.list}
                         <View style={styles.composerRow}>
                           <TextInput
                             style={styles.input}
                             value={replyDraft}
                             onChangeText={setReplyDraft}
+                            onSelectionChange={replyPicker.onSelectionChange}
                             onFocus={liftReplyBox}
                             placeholder="Write a reply…"
                             placeholderTextColor={tc.inkMuted}
@@ -332,11 +341,13 @@ export default function ThreadScreen() {
             {/* The foot bar is for new posts; a reply has its box under its post. */}
             {meta?.canPost && !replyTo && (
               <View style={[[styles.composer, { borderColor: tc.border }], { paddingBottom: composerPad }]}>
+                {postPicker.list}
                 <View style={styles.composerRow}>
                   <TextInput
                     style={styles.input}
                     value={draft}
                     onChangeText={setDraft}
+                    onSelectionChange={postPicker.onSelectionChange}
                     placeholder="Say something about this record…"
                     placeholderTextColor={tc.inkMuted}
                     multiline
@@ -515,7 +526,7 @@ function LockedRoom({
                   </Text>
                 )}
               </View>
-              <Text style={styles.postBody} numberOfLines={4}>{p.body}</Text>
+              <Text style={styles.postBody} numberOfLines={4}><MentionText body={p.body} mentions={p.mentions} /></Text>
             </View>
           ))}
           </MaskedView>
@@ -856,7 +867,7 @@ function PostRow({
         delayLongPress={300}
       >
         <Text style={[styles.postBody, system && styles.systemBody, hidden && styles.postHidden]}>
-          {hidden ? 'Spoiler — tap to read' : post.body}
+          {hidden ? 'Spoiler — tap to read' : <MentionText body={post.body} mentions={post.mentions} />}
         </Text>
       </Pressable>
 
@@ -905,7 +916,7 @@ function PostRow({
             <Avatar name={preview.author?.name ?? '?'} avatarUrl={preview.author?.avatarUrl} size={18} />
             <Text style={styles.previewAuthor} numberOfLines={1}>{preview.author?.name ?? 'Unknown'}</Text>
           </Pressable>
-          <Text style={styles.previewBody} numberOfLines={2}>{preview.body}</Text>
+          <Text style={styles.previewBody} numberOfLines={2}><MentionText body={preview.body} mentions={preview.mentions} /></Text>
           {post.replyCount > 1 && (
             <Text style={styles.previewMore}>View all {post.replyCount} replies</Text>
           )}
@@ -946,7 +957,7 @@ function PostRow({
                       )}
                       {r.author?.score != null && <FullReviewPill compact name={r.author?.name ?? 'their'} onOpen={() => setReviewOf(r.id)} />}
                     </View>
-                    <Text style={styles.replyBody}>{r.body}</Text>
+                    <Text style={styles.replyBody}><MentionText body={r.body} mentions={r.mentions} /></Text>
                     <View style={styles.replyActions}>
                       <VoteButtons
                         postId={r.id}

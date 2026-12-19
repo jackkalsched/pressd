@@ -91,6 +91,7 @@ NOTIFY_KINDS = {
     "review": "notify_reviews",
     "rating": "notify_ratings",
     "like": "notify_likes",
+    "mention": "notify_mentions",
 }
 
 

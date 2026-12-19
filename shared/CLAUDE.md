@@ -30,6 +30,9 @@ is always loaded.
 - `src/shareTone.ts`: the story and top-songs share cards' light/dark look from a cover's tone
   (`shareTheme`, from `GET /util/cover-tone/{id}`), their score colours and the story's tracklist grid
   (`storyRows`). Both `ShareFormats.tsx` draw from it.
+- `src/mentions.ts`: @-mentions in threads (`splitMentions`, `activeMention`, `insertMention`,
+  `replyDraft`); `MENTION_RE` restates `backend/mentions.py` (**change both**;
+  `.claude/rules/threads-reviews-likes.md`).
 - `src/clips.ts`: a track's 30-second preview from the iTunes Search API, asked by the device (both
   rating screens' listen button).
 - `src/types.ts` constants, each restating a backend value (**change both**):

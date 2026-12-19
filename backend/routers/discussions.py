@@ -35,7 +35,8 @@ from ..threads import _recount, display_for, get_or_create_thread, thread_summar
 from ..push import notify_like, send_push, tokens_for_user
 from ..trackkeys import subject_key_album
 from ..threads import SPOILER_FLAGS_TO_BLUR
-from ..blocks import BLOCKED_SQL, is_blocked
+from ..blocks import BLOCKED_SQL, blocked_ids, is_blocked
+from ..mentions import dump_ids, load_ids, mentioned_users, notify_mentions, resolve_mentions
 
 router = APIRouter(tags=["discussions"])
 
@@ -226,7 +227,7 @@ def thread_preview(
                " + (SELECT COUNT(*) FROM post r WHERE r.parent_id = p.id"
                "   AND r.created_at > NOW() - INTERVAL '7 days')")
     rows = session.execute(_sql(f"""
-        SELECT p.id, p.user_id, p.body, p.created_at
+        SELECT p.id, p.user_id, p.body, p.created_at, p.mention_ids
         FROM post p JOIN thread t ON t.id = p.thread_id
         WHERE t.subject_type = :s AND t.subject_key = :k
           AND p.parent_id IS NULL AND p.kind = 'review'
@@ -253,8 +254,13 @@ def thread_preview(
             "SELECT user_id, score FROM album WHERE subject_key = :k AND status = 'rated'"
             " AND score IS NOT NULL AND user_id IN :ids"),
             {"k": key, "ids": tuple(authors)}).fetchall()}
+    # @names stay links here too (Jack, December 2026): seeing who a review
+    # talks to gives nothing of the record away.
+    mention_ids = {r[0]: load_ids(r[4]) for r in rows}
+    mentioned = mentioned_users(session, mention_ids)
+    hidden = blocked_ids(session, user.id) if mentioned else set()
     posts = []
-    for pid, uid, body, created_at in rows:
+    for pid, uid, body, created_at, _ in rows:
         if uid not in authors:
             continue
         text, truncated = clip_body(body)
@@ -264,6 +270,7 @@ def thread_preview(
             "truncated": truncated,
             "created_at": created_at.isoformat() if created_at else None,
             "author": {**public_user(authors[uid]), "score": scores.get(uid)},
+            "mentions": [mentioned[m] for m in mention_ids[pid] if m in mentioned and m not in hidden],
         })
 
     copy_sql = """
@@ -292,10 +299,21 @@ def thread_preview(
     }
 
 
+def _mentions_for(session: Session, rows, viewer_id: int) -> dict[int, list[dict]]:
+    """Each post's mentioned users as public_user, minus anyone blocked either
+    way with the viewer. One read for the page."""
+    ids = {r[0]: load_ids(r[15]) for r in rows}
+    users = mentioned_users(session, ids)
+    if not users:
+        return {}
+    hidden = blocked_ids(session, viewer_id)
+    return {pid: [users[u] for u in uids if u in users and u not in hidden] for pid, uids in ids.items()}
+
+
 def _serialize(row, viewer_id: int, scores: dict[int, float], votes: dict[int, int],
-               reactions: dict[int, list[dict]]) -> dict:
+               reactions: dict[int, list[dict]], mentions: dict[int, list[dict]]) -> dict:
     (pid, uid, parent_id, body, kind, is_spoiler, created_at, edited_at, deleted_at,
-     like_count, dislike_count, reply_count, name, avatar, spoiler_flags) = row
+     like_count, dislike_count, reply_count, name, avatar, spoiler_flags, _mention_ids) = row
     removed = deleted_at is not None
     return {
         "id": pid,
@@ -311,6 +329,7 @@ def _serialize(row, viewer_id: int, scores: dict[int, float], votes: dict[int, i
         "my_vote": votes.get(pid, 0),
         "reply_count": reply_count or 0,
         "reactions": [] if removed else reactions.get(pid, []),
+        "mentions": [] if removed else mentions.get(pid, []),
         "author": None if uid is None else {
             "id": uid, "name": name or "Unknown", "avatar_url": avatar,
             "score": scores.get(uid),
@@ -371,7 +390,8 @@ def list_posts(
                p.created_at, p.edited_at, p.deleted_at, p.like_count, p.dislike_count, p.reply_count,
                u.name, u.avatar_url,
                (SELECT COUNT(*) FROM postreport pr
-                 WHERE pr.post_id = p.id AND pr.reason = 'spoiler') AS spoiler_flags
+                 WHERE pr.post_id = p.id AND pr.reason = 'spoiler') AS spoiler_flags,
+               p.mention_ids
         FROM post p
         LEFT JOIN pressuser u ON u.id = p.user_id
         WHERE p.thread_id = :t AND p.parent_id IS NULL{where_extra}{BLOCKED_SQL.format(col="p.user_id")}
@@ -397,6 +417,7 @@ def list_posts(
             {"u": user.id, "ids": tuple(ids)}).fetchall()}
 
     reactions = reaction_states(session, ids, user.id)
+    mentions = _mentions_for(session, rows, user.id)
 
     next_cursor = None
     if more:
@@ -408,9 +429,46 @@ def list_posts(
         # someone rates the record, and a sentence written into a post row is
         # wrong by the next morning. See threads.thread_summary.
         "summary": thread_summary(session, thread),
-        "posts": [_serialize(r, user.id, scores, votes, reactions) for r in rows],
+        "posts": [_serialize(r, user.id, scores, votes, reactions, mentions) for r in rows],
         "next_cursor": next_cursor,
     }
+
+
+MENTION_SUGGESTIONS = 8
+
+
+@router.get("/threads/{thread_id}/mentionable")
+def mentionable_users(
+    thread_id: int,
+    q: str = Query("", max_length=20),
+    user: PressUser = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    """The composer's @ typeahead: people who can read this thread (the only ones
+    a mention reaches, mentions.py), names starting with `q`, friends first, then
+    everyone else. Blocks either way and the caller are left out."""
+    thread = session.get(Thread, thread_id)
+    if not thread:
+        raise HTTPException(404, "Thread not found")
+    authorize_thread(session, user.id, thread.subject_type, thread.subject_key)
+    # Escape LIKE's wildcards: "_" is a legal username character.
+    prefix = q.strip().lower().replace("\\", "").replace("%", "").replace("_", "\\_")
+    rows = session.execute(_sql(f"""
+        SELECT u.id FROM pressuser u
+        WHERE u.id <> :me AND LOWER(u.name) LIKE :p
+          -- deps.thread_access for an album, the only subject type, as one set.
+          AND EXISTS (SELECT 1 FROM album a WHERE a.user_id = u.id
+                        AND a.subject_key = :k AND a.status = 'rated'){BLOCKED_SQL.format(col="u.id")}
+        ORDER BY EXISTS (SELECT 1 FROM friendship f WHERE f.status = 'accepted'
+                           AND ((f.user_id_a = :me AND f.user_id_b = u.id)
+                             OR (f.user_id_b = :me AND f.user_id_a = u.id))) DESC,
+                 LOWER(u.name)
+        LIMIT :lim
+    """), {"me": user.id, "blk_me": user.id, "p": prefix + "%", "k": thread.subject_key,
+           "lim": MENTION_SUGGESTIONS}).fetchall()
+    ids = [r[0] for r in rows]
+    users = {u.id: u for u in session.exec(select(PressUser).where(PressUser.id.in_(ids))).all()} if ids else {}
+    return [public_user(users[i]) for i in ids if i in users]
 
 
 class NewPost(BaseModel):
@@ -425,20 +483,24 @@ class NewPost(BaseModel):
 @router.post("/threads/posts")
 def create_post(
     payload: NewPost,
+    background: BackgroundTasks,
     user: PressUser = Depends(current_user),
     session: Session = Depends(get_session),
 ):
     key = _resolve_key(SubjectRef(**payload.model_dump(exclude={"body", "is_spoiler"})))
     authorize_thread(session, user.id, payload.subject_type, key)
     thread = get_or_create_thread(session, payload.subject_type, key)
-    post = Post(thread_id=thread.id, user_id=user.id,
-                body=payload.body.strip(), is_spoiler=payload.is_spoiler)
+    body = payload.body.strip()
+    mentioned = resolve_mentions(session, body, user.id, thread)
+    post = Post(thread_id=thread.id, user_id=user.id, body=body,
+                is_spoiler=payload.is_spoiler, mention_ids=dump_ids(mentioned))
     session.add(post)
     thread.post_count = (thread.post_count or 0) + 1
     thread.last_post_at = datetime.utcnow()
     session.add(thread)
     session.commit()
     session.refresh(post)
+    notify_mentions(session, background, post, thread, user, mentioned)
     return {"id": post.id, "thread_id": thread.id}
 
 
@@ -465,8 +527,10 @@ def create_reply(
     # One level, always: a reply to a reply attaches to the same top-level post.
     # Arbitrary nesting is unreadable at phone width and has no design (§3).
     root_id = parent.parent_id or parent.id
+    body = payload.body.strip()
+    mentioned = resolve_mentions(session, body, user.id, thread)
     reply = Post(thread_id=thread.id, user_id=user.id, parent_id=root_id,
-                 body=payload.body.strip())
+                 body=body, mention_ids=dump_ids(mentioned))
     session.add(reply)
     root = session.get(Post, root_id)
     root.reply_count = (root.reply_count or 0) + 1
@@ -484,7 +548,9 @@ def create_reply(
     # Tokens are read here, while the session is open; the send runs after the
     # response so a slow call to Google cannot hold up the reply, and a failed
     # one cannot fail it.
-    if root.user_id is not None and root.user_id != user.id and not is_blocked(session, root.user_id, user.id):
+    told_by_reply = root.user_id is not None and root.user_id != user.id \
+        and not is_blocked(session, root.user_id, user.id)
+    if told_by_reply:
         tokens = tokens_for_user(session, root.user_id, "reply")
         if tokens:
             background.add_task(
@@ -503,6 +569,9 @@ def create_reply(
                     "post_id": reply.id,
                 },
             )
+    # The post's author already has the reply push; a mention doesn't add a second.
+    notify_mentions(session, background, reply, thread, user, mentioned,
+                    skip={root.user_id} if told_by_reply else ())
     return {"id": reply.id, "parent_id": root_id}
 
 
@@ -522,7 +591,8 @@ def list_replies(
                p.created_at, p.edited_at, p.deleted_at, p.like_count, p.dislike_count, p.reply_count,
                u.name, u.avatar_url,
                (SELECT COUNT(*) FROM postreport pr WHERE pr.post_id = p.id
-                  AND pr.reason = 'spoiler') AS spoiler_flags
+                  AND pr.reason = 'spoiler') AS spoiler_flags,
+               p.mention_ids
         FROM post p LEFT JOIN pressuser u ON u.id = p.user_id
         WHERE p.parent_id = :p""" + BLOCKED_SQL.format(col="p.user_id") + """ ORDER BY p.created_at ASC
     """), {"p": post_id, "blk_me": user.id}).fetchall()
@@ -534,7 +604,8 @@ def list_replies(
             "SELECT post_id, value FROM postlike WHERE user_id = :u AND post_id IN :ids"),
             {"u": user.id, "ids": tuple(r[0] for r in rows)}).fetchall()}
     reactions = reaction_states(session, [r[0] for r in rows], user.id)
-    return [_serialize(r, user.id, scores, votes, reactions) for r in rows]
+    mentions = _mentions_for(session, rows, user.id)
+    return [_serialize(r, user.id, scores, votes, reactions, mentions) for r in rows]
 
 
 @router.get("/posts/{post_id}/rating")
@@ -604,6 +675,7 @@ class EditPost(BaseModel):
 def edit_post(
     post_id: int,
     payload: EditPost,
+    background: BackgroundTasks,
     user: PressUser = Depends(current_user),
     session: Session = Depends(get_session),
 ):
@@ -612,10 +684,16 @@ def edit_post(
         raise HTTPException(404, "Post not found")
     if post.user_id != user.id:
         raise HTTPException(403, "Not your post")
+    thread = session.get(Thread, post.thread_id)
+    before = load_ids(post.mention_ids)
     post.body = payload.body.strip()
+    mentioned = resolve_mentions(session, post.body, user.id, thread)
+    post.mention_ids = dump_ids(mentioned)
     post.edited_at = datetime.utcnow()
     session.add(post)
     session.commit()
+    # Only people this edit newly names: nobody is pushed twice for one post.
+    notify_mentions(session, background, post, thread, user, mentioned, skip=set(before))
     return {"ok": True}
 
 

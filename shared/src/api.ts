@@ -5,7 +5,7 @@ import type {
   DiscussionPost, SubjectRef, ThreadMeta, ThreadPage, ThreadSort,
   FeedPost, HeatedMood, HeatedRecord, SubjectType,
   TasteReason, Overlap, OverlapAlbum, PeopleSheetData, SheetPerson, SheetSong, SheetAction, FriendOverlap,
-  SearchResults, SearchGroup, SearchAlbum, SearchArtist, SearchSong, SearchBin, Reaction,
+  SearchResults, SearchGroup, SearchAlbum, SearchArtist, SearchSong, SearchBin, Reaction, MentionedUser,
 } from './types'
 
 // ── Runtime configuration ─────────────────────────────────────────────────────
@@ -1619,6 +1619,8 @@ export interface NotificationPrefs {
   ratings: boolean
   /** Someone liking your post or reply in a thread. */
   likes: boolean
+  /** Someone @-mentioning you in a thread you can read. */
+  mentions: boolean
 }
 
 export async function fetchNotificationPrefs(): Promise<NotificationPrefs> {
@@ -2324,6 +2326,18 @@ export async function unregisterPushToken(token: string): Promise<boolean> {
 
 // ── Discussions (.claude/rules/threads-reviews-likes.md) ─────────────────────────────────────
 
+function toMentioned(u: Record<string, unknown>): MentionedUser {
+  return { id: u.id as number, name: u.name as string, avatarUrl: (u.avatar_url as string | null) ?? null }
+}
+
+/** The composer's @ typeahead: people who can read this thread whose names start
+ *  with `q`, friends first. Empty on failure: a typeahead never blocks typing. */
+export async function fetchMentionable(threadId: number, q: string): Promise<MentionedUser[]> {
+  const res = await apiFetch(`${BASE()}/threads/${threadId}/mentionable?q=${encodeURIComponent(q)}`)
+  if (!res.ok) return []
+  return ((await res.json()) as Record<string, unknown>[]).map(toMentioned)
+}
+
 function transformPost(p: Record<string, unknown>): DiscussionPost {
   const a = p.author as Record<string, unknown> | null
   return {
@@ -2340,6 +2354,7 @@ function transformPost(p: Record<string, unknown>): DiscussionPost {
     replyCount: (p.reply_count as number) ?? 0,
     myVote: (p.my_vote as number) ?? 0,
     reactions: (p.reactions as Reaction[] | undefined) ?? [],
+    mentions: ((p.mentions as Record<string, unknown>[] | undefined) ?? []).map(toMentioned),
     author: a
       ? {
           id: a.id as number,
@@ -2439,6 +2454,7 @@ export interface ThreadPreviewPost {
   truncated: boolean
   createdAt: string | null
   author: { id: number; name: string; avatarUrl: string | null; score: number | null }
+  mentions: MentionedUser[]
 }
 
 export interface ThreadPreview {
@@ -2463,6 +2479,7 @@ export async function fetchThreadPreview(ref: SubjectRef): Promise<ThreadPreview
         body: (p.body as string) ?? '',
         truncated: !!p.truncated,
         createdAt: (p.created_at as string | null) ?? null,
+        mentions: ((p.mentions as Record<string, unknown>[] | undefined) ?? []).map(toMentioned),
         author: {
           id: a.id as number,
           name: (a.name as string) ?? 'Unknown',

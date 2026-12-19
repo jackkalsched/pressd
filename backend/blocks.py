@@ -8,7 +8,8 @@ Where it applies (each surface checks here, so the rule has one definition):
 the friends feed and friends' reviews, the userbase reviews on For You, a
 record's thread (posts and replies) and the discussions feed, people search and
 contact matching, the people sheet after a rating, a profile's friends list,
-friend requests and recommendations, and reply notifications. Blocking also
+friend requests and recommendations, reply notifications, and @-mentions
+(mentions.py: no link, push or typeahead entry across a block). Blocking also
 ends any friendship or request between the two.
 """
 from sqlalchemy import text
