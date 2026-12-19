@@ -182,26 +182,37 @@ iPhone matches under the filter row). The rater bar still applies, so a niche ta
 Rasterised client-side (`html2canvas` on web, `captureRef` on iPhone) from the album as it is. The
 sheet's top names the format between two arrows that step through Story, Top songs and Banner
 (wrapping; Story first); that one previews below and is what's shared. A step slides the old card out
-and the new one in together over `SLIDE_MS` (440) on an ease-in-out cubic: slow, fast, settling. Every format stays light in both
-appearances (a picture people post); the sheet's own bar and buttons follow the app. Each is laid out
-on its own grid in web pixels, which iPhone scales through `u()` from the width it's given: change both.
+and the new one in together over `SLIDE_MS` (440) on an ease-in-out cubic: slow, fast, settling. The
+cards ignore the app's appearance (a picture people post); the sheet's own bar and buttons follow it.
+Each is laid out on its own grid in web pixels, which iPhone scales through `u()` from the width it's
+given: change both.
 
-- **Story** (1080×1920): blurred cover backdrop under a thinner wash than Top songs (0.4). The header
-  is three lines: the cover beside every credited artist · year and the rated date; the title across the
-  full width (two lines); the score on
-  its own line. No bang or skip percentages (Jack's decision). Then the review (three lines);
-  the owner's score distribution with this
-  record marked; every track with a bar and score, the best ▲ and worst ▼ (rows shrink to fit a long
-  record); the four factors on an LP; the mark just under them, clear of the username and reply bar a
-  story app lays over the foot.
-- **Top songs** (920×940): blurred backdrop, mark, cover, title, score, the three best songs, rated
-  date and the average song.
+**Contrast (`shared/src/shareTone.ts`).** Story and Top songs sit on the blurred cover under a wash, in
+a light look (cream wash, dark ink, deep scores `hsl(h,65%,30%)`) or a dark one (cover dimmed 0.3,
+near-black wash, light ink, scores `hsl(h,55%,62%)`). `GET /util/cover-tone/{album_id}` returns the
+cover's average colour in three bands as the story crops it (header 0–30%, middle 30–50%, tracklist
+50–100%) and its busyness; `shareTheme` finds, per look, the least wash that brings every band to
+luminance ≥0.62 (light) or ≤0.045 (dark), and **Auto** takes the look needing less, so the most cover
+shows. A busier cover is blurred harder (60–150). Under both cards a switch offers Auto / Light / Dark
+(default Auto). Until the tone arrives, or for a cover the server won't fetch, the fallback lands light.
+
+- **Story** (1080×1920), a centred stack: the cover (264); the title on its own two lines; every
+  credited artist · year; the score alone (120). No bang or skip percentages (Jack's decision). Then
+  the review (two lines); the owner's score distribution with this record marked; the tracklist with
+  bars, best ▲ and worst ▼, whose rows (≤62px) take the height left (`storyRows`; a second title line,
+  a review and the factors each cost rows). Past 14 tracks it splits into two columns without bars.
+  Track titles keep their "(feat. …)" (Jack's decision). The four factors on an LP sit under the
+  tracks at the tracks' size, spread edge to edge; then the rated date, then the mark, clear of the
+  username and reply bar a story app lays over the foot.
+- **Top songs** (920×940): the same backdrop and look as the story; mark, cover, title, score, the
+  three best songs, rated date and the average song.
 - **Banner** (1150×290): cover, title, artists, score, in four looks: dark, green (score in white),
-  light, or the blurred cover darkened.
+  light, or the blurred cover darkened. It has no Auto / Light / Dark switch.
 
 Every title is sized by `fitTitleSize` (`shared/src/types.ts`) for its column (`*_TITLE_W`, the same
 on both): the largest size up to the format's own at which no word breaks across lines and the title
 fits its line count, ellipsised only past a floor. The blur differs by platform: iPhone uses expo-image's `blurRadius`; web draws the cover into a 10px
-canvas and lets the browser smooth it large, since html2canvas ignores CSS `filter`. The distribution
+canvas (6px for a busy cover) and lets the browser smooth it large, since html2canvas ignores CSS
+`filter` (the dark look's dimming is a black layer for the same reason). The distribution
 is the copy's owner's library (`useShareStats`). An iPhone image is captured at
 the preview's size times the screen scale, so a story comes out near 700px wide.

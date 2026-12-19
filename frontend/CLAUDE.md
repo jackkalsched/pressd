@@ -41,7 +41,7 @@ Web ports of mobile screens use the full desktop width (For You's pattern), not 
   cells lose their pale fill in dark (`--score-tint-a`).
 - `lib/appearance.ts` holds System / Light / Dark per browser (Settings → Appearance); `index.html`
   sets the class before first paint.
-- Kept literal on purpose: the share card, the Google logo, dimmed backdrops, the black Google
+- Kept literal on purpose: the share cards (their own light/dark looks, `shared/src/shareTone.ts`), the Google logo, dimmed backdrops, the black Google
   buttons. The landing and public pages follow dark mode too.
 
 ## Type (`index.css`)

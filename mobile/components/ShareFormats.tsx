@@ -3,7 +3,9 @@
 // its own design grid and scaled to whatever width it's given (`w`), so the
 // same component draws the carousel's thumbnail and the card that's captured.
 // Web's ShareFormats.tsx draws the same cards on the same grids: change both.
-// They stay light whatever the phone's appearance (a picture people post).
+// They ignore the phone's appearance (a picture people post): the story and top
+// songs take a light or dark look from their cover (shared/src/shareTone.ts),
+// or the one picked in the sheet.
 import { useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
@@ -14,17 +16,14 @@ import {
   fitTitleSize,
   type Album,
 } from '@pressd/shared/types'
+import { shareScoreColor, storyRows, type ShareTheme } from '@pressd/shared/shareTone'
 import { fetchAlbums } from '../lib/api'
 import { fonts } from '../theme/tokens'
 
 const INK = '#1c1917'
-const INK2 = '#57534e'
 const GREEN = '#2d6a4f'
-const CORAL = '#b0402f'
 const WARM = '#8a7f72'
-const FAINT = '#b3a99c'
 const CREAM = '#f7f5f2'
-const HAIRLINE = 'rgba(28,25,23,0.12)'
 export const DIST_BINS = 22
 
 /** What every format says about one rated copy: its songs best first, and
@@ -66,16 +65,18 @@ function Cover({ album, size, radius }: { album: Album; size: number; radius: nu
   )
 }
 
-/** The cover blown up and blurred behind a pale wash: the backdrop of the top
- *  songs and story cards, and the banner's fourth look (darkened instead). */
-function BlurredCover({ album, dark = false, wash = 0.62 }: { album: Album; dark?: boolean; wash?: number }) {
+/** The cover blown up and blurred behind a wash: the backdrop of the top
+ *  songs and story cards (their theme's), and the banner's fourth look. `dim`
+ *  is black laid over the cover first, which a CSS brightness() would do. */
+function BlurredCover({ album, base, dim = 0, wash, blur = 60 }: { album: Album; base: string; dim?: number; wash: string; blur?: number }) {
   return (
     <>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#1c1917' : CREAM }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: base }]} />
       {album.albumArtUrl && (
-        <Image source={{ uri: album.albumArtUrl }} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.4 }] }]} contentFit="cover" blurRadius={60} />
+        <Image source={{ uri: album.albumArtUrl }} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.4 }] }]} contentFit="cover" blurRadius={blur} />
       )}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(20,18,17,0.45)' : `rgba(247,245,242,${wash})` }]} />
+      {dim > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${dim})` }]} />}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: wash }]} />
     </>
   )
 }
@@ -117,7 +118,7 @@ export function BannerCard({ album, look, w }: { album: Album; look: BannerLook;
     album.score === null ? title : look === 'green' ? '#ffffff' : songScoreColor(album.score, !light)
   return (
     <View style={{ width: w, height: u(BANNER_H), borderRadius: u(56), overflow: 'hidden', backgroundColor: bg }}>
-      {look === 'blur' && <BlurredCover album={album} dark />}
+      {look === 'blur' && <BlurredCover album={album} base="#1c1917" wash="rgba(20,18,17,0.45)" />}
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: u(30), paddingRight: u(56), gap: u(34) }}>
         <Cover album={album} size={u(230)} radius={u(30)} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -141,44 +142,44 @@ export function BannerCard({ album, look, w }: { album: Album; look: BannerLook;
 const SONGS_W = 920
 export const SONGS_H = 940
 
-export function TopSongsCard({ album, stats, w }: { album: Album; stats: ShareStats; w: number }) {
+export function TopSongsCard({ album, stats, theme, w }: { album: Album; stats: ShareStats; theme: ShareTheme; w: number }) {
   const u = (px: number) => (px * w) / SONGS_W
   const songsTitle = fitTitleSize(album.albumName, 76, SONGS_TITLE_W, 2)
   const top = stats.byScore.slice(0, 3)
   return (
     <View style={{ width: w, height: u(SONGS_H), borderRadius: u(64), overflow: 'hidden' }}>
-      <BlurredCover album={album} />
+      <BlurredCover album={album} base={theme.base} dim={theme.dim} wash={theme.wash} blur={theme.blur} />
       <View style={{ flex: 1, paddingHorizontal: u(64), paddingTop: u(60), paddingBottom: u(56) }}>
-        <Mark u={u} />
+        <Mark u={u} color={theme.ink} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(34), marginTop: u(40) }}>
           <Cover album={album} size={u(196)} radius={u(30)} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.displayBlack, fontSize: u(songsTitle), lineHeight: u(songsTitle * 1.08), color: INK }}>
+            <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.displayBlack, fontSize: u(songsTitle), lineHeight: u(songsTitle * 1.08), color: theme.ink }}>
               {album.albumName}
             </Text>
-            <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: u(34), color: WARM, marginTop: u(4) }}>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: u(34), color: theme.sub, marginTop: u(4) }}>
               {album.artist}
             </Text>
           </View>
-          <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(124), color: album.score !== null ? songScoreColor(album.score) : INK }}>
+          <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(124), color: album.score !== null ? shareScoreColor(album.score, theme.dark) : theme.ink }}>
             {scoreText(album.score)}
           </Text>
         </View>
         <View style={{ marginTop: u(44) }}>
           {top.map((s, i) => (
-            <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', height: u(130), borderTopWidth: 1, borderTopColor: HAIRLINE }}>
-              <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(30), color: WARM, width: u(56) }}>{i + 1}</Text>
-              <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, fontFamily: fonts.display, fontSize: u(46), color: INK }}>{s.title}</Text>
-              <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(58), color: songScoreColor(s.score!) }}>{s.score!.toFixed(1)}</Text>
+            <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', height: u(130), borderTopWidth: 1, borderTopColor: theme.rule }}>
+              <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(30), color: theme.faint, width: u(56) }}>{i + 1}</Text>
+              <Text allowFontScaling={false} numberOfLines={1} style={{ flex: 1, fontFamily: fonts.display, fontSize: u(46), color: theme.ink }}>{s.title}</Text>
+              <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(58), color: shareScoreColor(s.score!, theme.dark) }}>{s.score!.toFixed(1)}</Text>
             </View>
           ))}
         </View>
         <View style={{ flex: 1 }} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: WARM }}>Rated {ratedOn(album)}</Text>
+          <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: theme.sub }}>Rated {ratedOn(album)}</Text>
           {stats.songMean !== null && (
-            <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: WARM }}>
-              <Text style={{ fontFamily: fonts.displayBlack, color: songScoreColor(stats.songMean) }}>{stats.songMean.toFixed(2)}</Text> average song
+            <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: theme.sub }}>
+              <Text style={{ fontFamily: fonts.displayBlack, color: shareScoreColor(stats.songMean, theme.dark) }}>{stats.songMean.toFixed(2)}</Text> average song
             </Text>
           )}
         </View>
@@ -191,13 +192,16 @@ export function TopSongsCard({ album, stats, w }: { album: Album; stats: ShareSt
 
 const STORY_W = 1080
 export const STORY_H = 1920
-// The tracklist's share of the card: rows shrink to fit a long record.
-const TRACKS_H = 480
+// The tracklist's height under a one-line title with a review and factors; the
+// rows grow into whatever a shorter header, no review or no factors leave.
+const TRACKS_H = 520
 
-export function StoryCard({ album, stats, w }: { album: Album; stats: ShareStats; w: number }) {
+/** Whether a title set at `size` on the 912px column wraps to a second line. */
+const titleLines = (title: string, size: number) => ([...title].length * size * 0.55 > STORY_TITLE_W * 0.92 ? 2 : 1)
+
+export function StoryCard({ album, stats, theme, w }: { album: Album; stats: ShareStats; theme: ShareTheme; w: number }) {
   const u = (px: number) => (px * w) / STORY_W
   const songs = [...album.songs].sort((a, b) => a.trackNumber - b.trackNumber)
-  const rowH = Math.min(44, TRACKS_H / Math.max(1, songs.length))
   const best = stats.byScore[0]?.id
   const worst = stats.byScore.length > 1 ? stats.byScore[stats.byScore.length - 1].id : undefined
   const isLP = album.songs.length > EP_MAX_TRACKS
@@ -209,103 +213,113 @@ export function StoryCard({ album, stats, w }: { album: Album; stats: ShareStats
   ]
   const showFactors = isLP && factors.some(([, v]) => v !== null)
   const fmt = (v: number | null) => (v === null ? '—' : Number.isInteger(v) ? String(v) : v.toFixed(1))
+  const title = fitTitleSize(album.albumName, 88, STORY_TITLE_W, 2, 52)
+  const budget = TRACKS_H - (titleLines(album.albumName, title) * title - 88) * 1.06 + (album.review ? 0 : 124) + (showFactors ? 0 : 84)
+  const { twoCol, rows, rowH } = storyRows(songs.length, budget)
+  const columns = twoCol ? [songs.slice(0, rows), songs.slice(rows)] : [songs]
 
   return (
     <View style={{ width: w, height: u(STORY_H), overflow: 'hidden' }}>
-      {/* A thinner wash than Top songs: the story's backdrop should read as the cover. */}
-      <BlurredCover album={album} wash={0.4} />
-      <View style={{ flex: 1, paddingHorizontal: u(84), paddingTop: u(190), paddingBottom: u(80) }}>
-        {/* Cover beside who and when; the title takes the full width below it and
-            the score its own line, so a long title never fights the number. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(32) }}>
-          <Cover album={album} size={u(152)} radius={u(20)} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.bodyMedium, fontSize: u(34), lineHeight: u(42), color: INK2 }}>
-              {[album.artist, ...album.extraArtists].join(', ')}{album.year ? ` · ${album.year}` : ''}
-            </Text>
-            <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: WARM, marginTop: u(6) }}>
-              Rated {ratedOn(album)}
-            </Text>
-          </View>
+      <BlurredCover album={album} base={theme.base} dim={theme.dim} wash={theme.wash} blur={theme.blur} />
+      <View style={{ flex: 1, paddingHorizontal: u(84), paddingTop: u(170), paddingBottom: u(80) }}>
+        {/* Centred stack: cover, then the title on its own lines, who, and the score alone. */}
+        <View style={{ alignItems: 'center' }}>
+          <Cover album={album} size={u(264)} radius={u(28)} />
+          <Text allowFontScaling={false} numberOfLines={2} style={{ fontFamily: fonts.displayBlack, fontSize: u(title), lineHeight: u(title * 1.05), color: theme.ink, textAlign: 'center', marginTop: u(32) }}>
+            {album.albumName}
+          </Text>
+          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: fonts.bodySemiBold, fontSize: u(34), color: theme.ink, marginTop: u(10) }}>
+            {[album.artist, ...album.extraArtists].join(', ')}{album.year ? ` · ${album.year}` : ''}
+          </Text>
+          <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(120), lineHeight: u(124), marginTop: u(14), color: album.score !== null ? shareScoreColor(album.score, theme.dark) : theme.ink }}>
+            {scoreText(album.score)}
+          </Text>
         </View>
-        <Text allowFontScaling={false} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: fonts.displayBlack, fontSize: u(fitTitleSize(album.albumName, 84, STORY_TITLE_W, 2)), color: INK, marginTop: u(32) }}>
-          {album.albumName}
-        </Text>
-        <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(132), lineHeight: u(136), marginTop: u(12), color: album.score !== null ? songScoreColor(album.score) : INK }}>
-          {scoreText(album.score)}
-        </Text>
 
         {album.review ? (
-          <View style={{ flexDirection: 'row', gap: u(20), marginTop: u(40) }}>
-            <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(70), lineHeight: u(70), color: GREEN }}>“</Text>
-            <Text allowFontScaling={false} numberOfLines={3} style={{ flex: 1, fontFamily: fonts.body, fontSize: u(32), lineHeight: u(44), color: INK }}>
+          <View style={{ flexDirection: 'row', gap: u(18), marginTop: u(36) }}>
+            <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(64), lineHeight: u(60), color: theme.accent }}>“</Text>
+            <Text allowFontScaling={false} numberOfLines={2} style={{ flex: 1, fontFamily: fonts.bodyMedium, fontSize: u(32), lineHeight: u(44), color: theme.ink }}>
               {album.review}
             </Text>
           </View>
         ) : null}
 
-        <View style={{ marginTop: u(40) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: u(8), height: u(88) }}>
+        <View style={{ marginTop: u(32) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: u(7), height: u(64) }}>
             {stats.bins.map((c, i) => (
               <View
                 key={i}
                 style={{
                   flex: 1,
-                  height: Math.max(u(8), (c / stats.maxBin) * u(88)),
+                  height: Math.max(u(6), (c / stats.maxBin) * u(64)),
                   borderRadius: u(4),
-                  backgroundColor: i === stats.markerBin ? GREEN : 'rgba(110,100,90,0.45)',
+                  backgroundColor: i === stats.markerBin ? theme.accent : theme.bin,
                 }}
               />
             ))}
           </View>
-          <View style={{ flexDirection: 'row', gap: u(8), marginTop: u(8) }}>
+          <View style={{ flexDirection: 'row', gap: u(7), marginTop: u(6) }}>
             {stats.bins.map((_, i) => (
-              <Text key={i} allowFontScaling={false} style={{ flex: 1, textAlign: 'center', fontSize: u(26), lineHeight: u(28), color: GREEN }}>
+              <Text key={i} allowFontScaling={false} style={{ flex: 1, textAlign: 'center', fontSize: u(24), lineHeight: u(26), color: theme.accent }}>
                 {i === stats.markerBin ? '▲' : ''}
               </Text>
             ))}
           </View>
         </View>
 
-        <View style={{ marginTop: u(28) }}>
-          {songs.map((s, i) => (
-            <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', height: u(rowH) }}>
-              <Text allowFontScaling={false} style={{ width: u(46), fontFamily: fonts.body, fontSize: u(rowH * 0.56), color: FAINT }}>{i + 1}</Text>
-              <View style={{ width: u(316), flexDirection: 'row', alignItems: 'center', gap: u(12) }}>
-                <Text allowFontScaling={false} numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.display, fontSize: u(rowH * 0.7), color: INK }}>{s.title}</Text>
-                {s.id === best && <Text allowFontScaling={false} style={{ fontSize: u(rowH * 0.5), color: GREEN }}>▲</Text>}
-                {s.id === worst && <Text allowFontScaling={false} style={{ fontSize: u(rowH * 0.5), color: CORAL }}>▼</Text>}
-              </View>
-              <View style={{ flex: 1, height: u(rowH * 0.34), borderRadius: u(99), backgroundColor: 'rgba(28,25,23,0.08)', marginHorizontal: u(24) }}>
-                {s.score !== null && (
-                  <View style={{ width: `${(s.score / 10) * 100}%`, height: '100%', borderRadius: u(99), backgroundColor: songScoreColor(s.score) }} />
-                )}
-              </View>
-              <Text allowFontScaling={false} style={{ width: u(70), textAlign: 'right', fontFamily: fonts.displayBlack, fontSize: u(rowH * 0.72), color: s.score !== null ? songScoreColor(s.score) : FAINT }}>
-                {s.score !== null ? s.score.toFixed(1) : '—'}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {showFactors && (
-          <View style={{ flexDirection: 'row', marginTop: u(40) }}>
-            {factors.map(([label, v]) => (
-              <View key={label} style={{ flex: 1 }}>
-                <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(56), color: INK }}>{fmt(v)}</Text>
-                <Text allowFontScaling={false} style={{ fontFamily: fonts.body, fontSize: u(28), color: WARM }}>{label}</Text>
+        {/* The tracklist takes the room that's left; past 14 tracks it splits
+            into two columns and drops the bars, so a long record stays legible. */}
+        <View style={{ flex: 1, justifyContent: 'center', marginTop: u(24) }}>
+          <View style={{ flexDirection: 'row', gap: u(48) }}>
+            {columns.map((col, c) => (
+              <View key={c} style={{ flex: 1, minWidth: 0 }}>
+                {col.map((s) => (
+                  <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', height: u(rowH) }}>
+                    <Text allowFontScaling={false} style={{ width: u(rowH * 1.1), fontFamily: fonts.bodyMedium, fontSize: u(rowH * 0.5), color: theme.faint }}>{s.trackNumber}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12), minWidth: 0, ...(twoCol ? { flex: 1 } : { width: u(400) }) }}>
+                      <Text allowFontScaling={false} numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.display, fontSize: u(rowH * 0.68), color: theme.ink }}>{s.title}</Text>
+                      {s.id === best && <Text allowFontScaling={false} style={{ fontSize: u(rowH * 0.48), color: theme.accent }}>▲</Text>}
+                      {s.id === worst && <Text allowFontScaling={false} style={{ fontSize: u(rowH * 0.48), color: theme.down }}>▼</Text>}
+                    </View>
+                    {!twoCol && (
+                      <View style={{ flex: 1, height: u(Math.max(8, rowH * 0.28)), borderRadius: u(99), backgroundColor: theme.track, marginHorizontal: u(24) }}>
+                        {s.score !== null && (
+                          <View style={{ width: `${(s.score / 10) * 100}%`, height: '100%', borderRadius: u(99), backgroundColor: shareScoreColor(s.score, theme.dark) }} />
+                        )}
+                      </View>
+                    )}
+                    <Text allowFontScaling={false} style={{ width: u(twoCol ? rowH * 1.5 : 84), textAlign: 'right', fontFamily: fonts.displayBlack, fontSize: u(rowH * 0.7), color: s.score !== null ? shareScoreColor(s.score, theme.dark) : theme.faint }}>
+                      {s.score !== null ? s.score.toFixed(1) : '—'}
+                    </Text>
+                  </View>
+                ))}
               </View>
             ))}
           </View>
-        )}
 
-        {/* Right under the stats, clear of the username and reply bar a story
+          {/* The factors at the tracks' size, spread edge to edge. */}
+          {showFactors && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: u(22), paddingTop: u(18), borderTopWidth: u(2), borderTopColor: theme.rule }}>
+              {factors.map(([label, v]) => (
+                <View key={label} style={{ flexDirection: 'row', alignItems: 'baseline', gap: u(12) }}>
+                  <Text allowFontScaling={false} style={{ fontFamily: fonts.displayBlack, fontSize: u(rowH * 0.68), color: theme.ink }}>{fmt(v)}</Text>
+                  <Text allowFontScaling={false} style={{ fontFamily: fonts.bodyMedium, fontSize: u(rowH * 0.5), color: theme.sub }}>{label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <Text allowFontScaling={false} style={{ textAlign: 'center', fontFamily: fonts.bodyMedium, fontSize: u(28), color: theme.sub, marginTop: u(32) }}>
+          Rated {ratedOn(album)}
+        </Text>
+        {/* Right under the date, clear of the username and reply bar a story
             app lays over the card's foot. */}
-        <View style={{ alignItems: 'center', marginTop: u(56) }}>
-          <Mark u={(n) => u(n * 1.4)} />
+        <View style={{ alignItems: 'center', marginTop: u(24) }}>
+          <Mark u={(n) => u(n * 1.4)} color={theme.ink} />
         </View>
       </View>
     </View>
   )
 }
-

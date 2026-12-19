@@ -104,7 +104,10 @@ one scale); `shared/src/api.ts` (both apps); `song_score_model` (the whole ML pi
   avatar/banner/bin-cover bytes (an `<img>` can't send a header), and the `/search/*` catalog proxies.
 - `routers/util.py` requires a signed-in caller, declared once on the `APIRouter`
   (`dependencies=[Depends(current_user)]`), because the original gap was endpoints added without it.
-  The apps use `album-color`, `artist-image` and `backfill-covers`; the rest is a maintenance console
+  The apps use `album-color`, `artist-image`, `backfill-covers` and `cover-tone/{album_id}` (the share
+  cards' contrast: `cover_tone` reads a copy's cover in three bands with Pillow, behind `authorize_view`,
+  fetched only from the catalog hosts in `_COVER_HOSTS` since a copy's art URL is client-writable, and
+  memoised per URL in-process); the rest is a maintenance console
   (genre backfills, model download, audio analysis), each also behind `admin_user`: only ids in
   `ADMIN_USER_IDS` (comma-separated; unset means nobody) may call them.
 

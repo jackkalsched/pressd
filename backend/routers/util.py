@@ -12,14 +12,14 @@ from difflib import SequenceMatcher
 from io import BytesIO
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from PIL import Image
 from sqlmodel import Session, select
 from sqlalchemy import func
 
 from ..database import engine, get_session
-from ..deps import admin_user, current_user
-from ..models import Album, ArtistMeta, Song, SongAudioFeatures
+from ..deps import admin_user, authorize_view, current_user
+from ..models import Album, ArtistMeta, PressUser, Song, SongAudioFeatures
 from ..trackkeys import same_album
 
 # Signed in, for every route on this router.
@@ -38,7 +38,7 @@ from ..trackkeys import same_album
 # A floor, not a lock: the seven maintenance routes (genre backfills, model
 # download, audio analysis) also take `admin_user`, so a signed-in user can't
 # rewrite every album's genre with /backfill-genres?override=true. The apps use
-# only album-color, artist-image and backfill-covers.
+# only album-color, artist-image, backfill-covers and cover-tone.
 router = APIRouter(
     prefix="/util",
     tags=["util"],
@@ -570,6 +570,67 @@ def analyze_song_url(
         session.commit()
 
     return {"ok": True, "song_id": song_id, "title": song.title, "bpm": features["bpm"], "key": features["musical_key"]}
+
+
+# Where stored covers come from. A copy's art URL is client-writable (PATCH sets
+# fields through setattr), so the server fetches only from these catalogs.
+_COVER_HOSTS = ("dzcdn.net", "mzstatic.com", "archive.org", "coverartarchive.org")
+_tone_cache: dict[str, dict] = {}
+
+
+def cover_tone(image_bytes: bytes) -> dict:
+    """The cover as the share cards show it behind their text: the window a
+    1080x1920 story crops out of a square cover (full height, centre 56% of the
+    width) after its 1.4x overscan, averaged in three horizontal bands (header
+    0-30%, middle 30-50%, tracklist 50-100%), plus how busy it is (luminance
+    standard deviation, 0-~0.5). shared/src/shareTone.ts turns this into a
+    wash and ink colours."""
+    img = Image.open(BytesIO(image_bytes)).convert("RGB")
+    w, h = img.size
+    vw, vh = (1080 / 1920) / 1.4, 1 / 1.4
+    img = img.crop((round(w * (1 - vw) / 2), round(h * (1 - vh) / 2),
+                    round(w * (1 + vw) / 2), round(h * (1 + vh) / 2))).resize((48, 48), Image.BILINEAR)
+    px = list(img.getdata())
+
+    def lin(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    lums = [0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255) for r, g, b in px]
+    mean = sum(lums) / len(lums)
+    std = (sum((v - mean) ** 2 for v in lums) / len(lums)) ** 0.5
+    bands = []
+    for top, bottom in ((0, 14), (14, 24), (24, 48)):
+        rows = px[top * 48:bottom * 48]
+        bands.append([round(sum(p[i] for p in rows) / len(rows), 1) for i in range(3)])
+    return {"bands": bands, "std": round(std, 4)}
+
+
+@router.get("/cover-tone/{album_id}")
+def get_cover_tone(album_id: int, user: PressUser = Depends(current_user)):
+    """How light and how busy a copy's cover is, for the share cards' contrast.
+    Null when the copy has no fetchable cover; the cards then fall back to light."""
+    # A short session: the pooler's clients are few, never hold one across the fetch.
+    with Session(engine) as session:
+        album = session.get(Album, album_id)
+        if not album:
+            raise HTTPException(status_code=404, detail="Album not found")
+        authorize_view(user, album.user_id, session)
+        url = album.album_art_url
+    host = httpx.URL(url).host if url else ""
+    if not url or not url.startswith("https://") or not any(host == d or host.endswith("." + d) for d in _COVER_HOSTS):
+        return None
+    if url in _tone_cache:
+        return _tone_cache[url]
+    try:
+        resp = httpx.get(url, timeout=8, follow_redirects=False)
+        resp.raise_for_status()
+        tone = cover_tone(resp.content)
+    except Exception:
+        return None
+    if len(_tone_cache) >= 2000:
+        _tone_cache.clear()  # shortcut: crude bound; a cover's tone never changes, so refilling is only cost
+    _tone_cache[url] = tone
+    return tone
 
 
 @router.get("/album-color")

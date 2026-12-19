@@ -1,9 +1,13 @@
 // The share sheet: a rating as a picture to download, in one of the formats
 // drawn in ShareFormats.tsx (story, top songs, banner), picked by name between
-// two arrows. iPhone's ShareCard.tsx is the same sheet: change both.
-import { useLayoutEffect, useRef, useState } from 'react'
+// two arrows; the story and top songs take Auto / Light / Dark under the card,
+// the banner its four looks. iPhone's ShareCard.tsx is the same sheet: change both.
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { X, Download, ChevronLeft, ChevronRight } from 'lucide-react'
 import html2canvas from 'html2canvas'
+import { useQuery } from '@tanstack/react-query'
+import { shareTheme, type ShareMode, type ShareTheme } from '@pressd/shared/shareTone'
+import { fetchCoverTone } from '../api'
 import type { Album } from '../types'
 import { useUser } from '../context/UserContext'
 import VinylSpinner from './VinylSpinner'
@@ -27,9 +31,17 @@ const SLIDE_EASING = 'cubic-bezier(0.65, 0, 0.35, 1)'
 
 const scaleOf = (f: (typeof FORMATS)[number]) => Math.min(420 / f.w, STAGE_H / f.h)
 
-function FormatCard({ format, album, stats, look }: { format: Format; album: Album; stats: ShareStats; look: BannerLook }) {
-  if (format === 'story') return <StoryCard album={album} stats={stats} />
-  if (format === 'songs') return <TopSongsCard album={album} stats={stats} />
+// The story and top songs pick light or dark from the cover, or take the one chosen here.
+const MODES: { key: ShareMode; label: string }[] = [
+  { key: 'auto', label: 'Auto' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+]
+
+type CardProps = { format: Format; album: Album; stats: ShareStats; look: BannerLook; theme: ShareTheme }
+function FormatCard({ format, album, stats, look, theme }: CardProps) {
+  if (format === 'story') return <StoryCard album={album} stats={stats} theme={theme} />
+  if (format === 'songs') return <TopSongsCard album={album} stats={stats} theme={theme} />
   return <BannerCard album={album} look={look} />
 }
 
@@ -57,6 +69,13 @@ export default function ShareCardModal({ album, onClose }: { album: Album; onClo
   // The format sliding in, and from which side (+1 from the right).
   const [incoming, setIncoming] = useState<{ to: number; dir: number } | null>(null)
   const [look, setLook] = useState<BannerLook>('dark')
+  const [mode, setMode] = useState<ShareMode>('auto')
+  const { data: tone } = useQuery({
+    queryKey: ['cover-tone', album.id],
+    queryFn: () => fetchCoverTone(album.id),
+    staleTime: Infinity,
+  })
+  const theme = useMemo(() => shareTheme(tone, mode), [tone, mode])
   const stats = useShareStats(album, activeUser?.id ?? 0)
   const current = FORMATS[index]
   const shown = FORMATS[incoming?.to ?? index]
@@ -117,13 +136,13 @@ export default function ShareCardModal({ album, onClose }: { album: Album; onClo
         <div className="relative overflow-hidden flex items-center justify-center" style={{ width: STAGE_W, maxWidth: '100%', height: STAGE_H }}>
           <div ref={outRef} key={`out-${index}`}>
             <Preview f={current} cardRef={cardRef}>
-              <FormatCard format={current.key} album={album} stats={stats} look={look} />
+              <FormatCard format={current.key} album={album} stats={stats} look={look} theme={theme} />
             </Preview>
           </div>
           {incoming && (
             <div ref={inRef} className="absolute inset-0 flex items-center justify-center">
               <Preview f={FORMATS[incoming.to]}>
-                <FormatCard format={FORMATS[incoming.to].key} album={album} stats={stats} look={look} />
+                <FormatCard format={FORMATS[incoming.to].key} album={album} stats={stats} look={look} theme={theme} />
               </Preview>
             </div>
           )}
@@ -144,6 +163,22 @@ export default function ShareCardModal({ album, onClose }: { album: Album; onClo
                   className="block w-full h-full rounded-full bg-cover bg-center"
                   style={l.key === 'blur' ? { backgroundImage: album.albumArtUrl ? `url(${album.albumArtUrl})` : undefined, filter: 'blur(2px)' } : { background: l.swatch }}
                 />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {shown.key !== 'banner' && (
+          <div role="radiogroup" aria-label="Card look" className="flex mt-4 p-[3px] rounded-full border border-(--c-e6ded2)">
+            {MODES.map((m) => (
+              <button
+                key={m.key}
+                role="radio"
+                aria-checked={mode === m.key}
+                onClick={() => setMode(m.key)}
+                className={`min-w-[72px] px-3.5 py-1.5 rounded-full text-[13px] font-medium transition-colors ${mode === m.key ? 'bg-(--c-1c1917) text-(--c-fff)' : 'text-(--c-57534e) hover:text-(--c-1c1917)'}`}
+              >
+                {m.label}
               </button>
             ))}
           </div>

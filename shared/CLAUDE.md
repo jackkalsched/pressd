@@ -27,6 +27,9 @@ is always loaded.
 - `src/rating.ts`: the first-pass unlock rules (`seedDrafts`, `firstOpenIndex`, `canJumpTo`,
   `nextTrackIndex`), carryover seeding included, and `typeKey` (a key on a score: a digit that can't
   extend it starts a new one). Songs unlock in track order: don't add jump-ahead.
+- `src/shareTone.ts`: the story and top-songs share cards' light/dark look from a cover's tone
+  (`shareTheme`, from `GET /util/cover-tone/{id}`), their score colours and the story's tracklist grid
+  (`storyRows`). Both `ShareFormats.tsx` draw from it.
 - `src/clips.ts`: a track's 30-second preview from the iTunes Search API, asked by the device (both
   rating screens' listen button).
 - `src/types.ts` constants, each restating a backend value (**change both**):

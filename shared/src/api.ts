@@ -1,3 +1,4 @@
+import type { CoverTone } from './shareTone'
 import { WHATS_NEW } from './whatsNew'
 import type {
   Album, Song, ArtistStats, FactorStats, FactorPoints,
@@ -499,6 +500,14 @@ export async function fetchAlbumColor(album: string, artist: string): Promise<Al
   if (!res.ok) return { color: null, color2: null }
   const json = await res.json()
   return { color: json.color ?? null, color2: json.color2 ?? null }
+}
+
+/** How light and busy a copy's cover is, for the share cards' contrast
+ *  (shared/src/shareTone.ts). Null when the server can't read the cover. */
+export async function fetchCoverTone(albumId: number): Promise<CoverTone | null> {
+  const res = await apiFetch(`${BASE()}/util/cover-tone/${albumId}`)
+  if (!res.ok) return null
+  return (await res.json()) ?? null
 }
 
 /** Artist photo for the artist-page banner (Deezer, resolved server-side). */

@@ -1,12 +1,13 @@
 // The share sheet: a rating as a picture to post or send, in one of the formats
 // drawn in ShareFormats.tsx (story, top songs, banner), picked by name between
-// two arrows. Web's ShareCard.tsx is the same sheet: change both.
+// two arrows; the story and top songs take Auto / Light / Dark under the card,
+// the banner its four looks. Web's ShareCard.tsx is the same sheet: change both.
 //
 // Reached two ways — automatically after submitting a rating, and from the
 // Share control on any finished album — so it takes the album to render rather
 // than assuming it belongs to the viewer. Rank and distribution are computed
 // against *that album's owner* (useShareStats).
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Animated, Dimensions, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import VinylSpinner from './VinylSpinner'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -14,7 +15,10 @@ import { Image } from 'expo-image'
 import { captureRef } from 'react-native-view-shot'
 import * as Sharing from 'expo-sharing'
 import { ChevronLeft, ChevronRight, Share2, X } from 'lucide-react-native'
+import { useQuery } from '@tanstack/react-query'
 import type { Album } from '@pressd/shared/types'
+import { shareTheme, type ShareMode, type ShareTheme } from '@pressd/shared/shareTone'
+import { fetchCoverTone } from '../lib/api'
 import { colors, fonts, useColors } from '../theme/tokens'
 import {
   BANNER_LOOKS,
@@ -41,9 +45,17 @@ const FORMATS: { key: Format; label: string }[] = [
   { key: 'banner', label: 'Banner' },
 ]
 
-function FormatCard({ format, album, stats, look }: { format: Format; album: Album; stats: ShareStats; look: BannerLook }) {
-  if (format === 'story') return <StoryCard album={album} stats={stats} w={STORY_W} />
-  if (format === 'songs') return <TopSongsCard album={album} stats={stats} w={CARD_W} />
+// The story and top songs pick light or dark from the cover, or take the one chosen here.
+const MODES: { key: ShareMode; label: string }[] = [
+  { key: 'auto', label: 'Auto' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+]
+
+type CardProps = { format: Format; album: Album; stats: ShareStats; look: BannerLook; theme: ShareTheme }
+function FormatCard({ format, album, stats, look, theme }: CardProps) {
+  if (format === 'story') return <StoryCard album={album} stats={stats} theme={theme} w={STORY_W} />
+  if (format === 'songs') return <TopSongsCard album={album} stats={stats} theme={theme} w={CARD_W} />
   return <BannerCard album={album} look={look} w={CARD_W} />
 }
 
@@ -57,6 +69,13 @@ export default function ShareCard({ album, onClose }: { album: Album; onClose: (
   const [incoming, setIncoming] = useState<{ to: number; dir: number } | null>(null)
   const [slide] = useState(() => new Animated.Value(0))
   const [look, setLook] = useState<BannerLook>('dark')
+  const [mode, setMode] = useState<ShareMode>('auto')
+  const { data: tone } = useQuery({
+    queryKey: ['cover-tone', album.id],
+    queryFn: () => fetchCoverTone(album.id),
+    staleTime: Infinity,
+  })
+  const theme = useMemo(() => shareTheme(tone, mode), [tone, mode])
   const stats = useShareStats(album)
   const format = FORMATS[index].key
 
@@ -122,12 +141,12 @@ export default function ShareCard({ album, onClose }: { album: Album; onClose: (
           <Animated.View style={incoming ? { transform: [{ translateX: out }] } : null}>
             {/* Captured region — everything inside becomes the shared PNG. */}
             <View ref={cardRef} collapsable={false}>
-              <FormatCard format={format} album={album} stats={stats} look={look} />
+              <FormatCard format={format} album={album} stats={stats} look={look} theme={theme} />
             </View>
           </Animated.View>
           {incoming && (
             <Animated.View style={[styles.incoming, { transform: [{ translateX: into }] }]}>
-              <FormatCard format={FORMATS[incoming.to].key} album={album} stats={stats} look={look} />
+              <FormatCard format={FORMATS[incoming.to].key} album={album} stats={stats} look={look} theme={theme} />
             </Animated.View>
           )}
         </View>
@@ -146,6 +165,22 @@ export default function ShareCard({ album, onClose }: { album: Album; onClose: (
                 ) : (
                   <View style={[styles.lookFill, { backgroundColor: l.swatch }]} />
                 )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {shown.key !== 'banner' && (
+          <View style={[styles.modes, { borderColor: tc.border }]} accessibilityRole="radiogroup">
+            {MODES.map((m) => (
+              <Pressable
+                key={m.key}
+                onPress={() => setMode(m.key)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: mode === m.key }}
+                style={[styles.mode, mode === m.key && { backgroundColor: tc.ink }]}
+              >
+                <Text allowFontScaling={false} style={[styles.modeText, { color: mode === m.key ? tc.bg : tc.inkSecondary }]}>{m.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -201,6 +236,9 @@ const styles = StyleSheet.create({
   looks: { flexDirection: 'row', gap: 14, marginTop: 18 },
   look: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, padding: 3 },
   lookFill: { flex: 1, borderRadius: 16 },
+  modes: { flexDirection: 'row', borderWidth: 1, borderRadius: 999, padding: 3, marginTop: 18 },
+  mode: { minWidth: 72, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
+  modeText: { fontFamily: fonts.bodyMedium, fontSize: 13 },
   error: { fontFamily: fonts.body, fontSize: 12, color: '#c0392b', textAlign: 'center', marginTop: 10, paddingHorizontal: 24 },
   actions: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingBottom: 12, paddingTop: 4 },
   shareBtn: {

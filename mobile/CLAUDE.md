@@ -52,8 +52,9 @@ holds Light or Dark (`lib/prefs.ts` calls `Appearance.setColorScheme`; `app.json
 - **Never write a page colour as a literal** (`'#ffffff'` for a card, a cream `rgba(249,248,246,…)`,
   a pale tint). White text on green or a photo, shadows, and brand/score hues may be literals. The
   green is one value per palette for text and fills (`#2d6a4f` / `#4f9a77`).
-- The share card stays light in both (it's a picture people post): its body keeps literal colours and
-  the light score scale (`songScoreColor(n)`; its second argument gives the dark one).
+- The share cards ignore the app's appearance (a picture people post): the story and top songs take a
+  light or dark look from their cover or the sheet's switch (`shared/src/shareTone.ts`,
+  `.claude/rules/design-cross-platform.md`); the banner keeps its four literal looks.
 
 ## Type (`theme/tokens.ts` `fonts`)
 
