@@ -29,6 +29,9 @@ import Avatar from '../components/Avatar'
 import FullReviewModal from '../components/FullReviewModal'
 import CoverImg from '../components/CoverImg'
 import VinylSpinner from '../components/VinylSpinner'
+import { MentionText } from '../components/Mentions'
+import { useMentionPicker } from '../hooks/useMentionPicker'
+import { replyDraft } from '@pressd/shared/mentions'
 
 // Matches the red For You uses for a worst track.
 const DOWN = 'var(--c-e0492b)'
@@ -134,6 +137,21 @@ export default function Thread() {
       invalidate()
     },
   })
+
+  // A reply starts addressed to whoever wrote the post (replyDraft).
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const mentionPicker = useMentionPicker(threadId, draft, setDraft, inputRef)
+  function startReply(p: DiscussionPost) {
+    setReplyTo(p)
+    // Your own post isn't addressed to you: canDelete is true only on your own.
+    const next = replyDraft(draft, p.canDelete ? null : p.author?.name)
+    setDraft(next)
+    mentionPicker.setCaret(next.length)
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      inputRef.current?.setSelectionRange(next.length, next.length)
+    })
+  }
 
   const posts = page?.posts ?? []
   const locked = !!meta && !meta.canRead
@@ -249,18 +267,22 @@ export default function Thread() {
                           Replying to {replyTo.author?.name ?? 'a post'}
                         </span>
                         <button
-                          onClick={() => setReplyTo(null)}
+                          onClick={() => { setReplyTo(null); setDraft(replyDraft(draft, null)) }}
                           className="text-[12px] font-semibold text-(--c-2d6a4f) hover:text-(--c-245c43) transition-colors shrink-0"
                         >
                           Cancel
                         </button>
                       </div>
                     )}
-                    <div className="flex items-end gap-2">
+                    <div className="relative flex items-end gap-2">
+                      {mentionPicker.list}
                       <textarea
+                        ref={inputRef}
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value.slice(0, 4000))}
+                        onChange={(e) => { setDraft(e.target.value.slice(0, 4000)); mentionPicker.track(e.target) }}
+                        onSelect={(e) => mentionPicker.track(e.currentTarget)}
                         onKeyDown={(e) => {
+                          if (mentionPicker.onKeyDown(e)) return
                           if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault()
                             if (draft.trim() && !send.isPending) send.mutate()
@@ -300,7 +322,7 @@ export default function Thread() {
                   <div>
                     {posts.map((p, i) => (
                       <div key={p.id} data-post-id={p.id} className="rise-in" style={{ '--i': i } as CSSProperties}>
-                        <PostRow post={p} onChanged={invalidate} onReply={setReplyTo} fresh={fresh} />
+                        <PostRow post={p} onChanged={invalidate} onReply={startReply} fresh={fresh} />
                       </div>
                     ))}
                   </div>
@@ -751,7 +773,7 @@ function PostRow({
         </button>
       ) : (
         <p className="text-[14.5px] text-(--c-111) leading-relaxed whitespace-pre-wrap break-words m-0">
-          {post.body}
+          <MentionText body={post.body} mentions={post.mentions} />
         </p>
       )}
 
@@ -817,7 +839,7 @@ function PostRow({
                       )}
                     </div>
                     <p className="text-[13.5px] text-(--c-111) leading-relaxed whitespace-pre-wrap break-words m-0">
-                      {r.body}
+                      <MentionText body={r.body} mentions={r.mentions} />
                     </p>
                     <div className="mt-1.5 flex items-center gap-3">
                       <VoteButtons

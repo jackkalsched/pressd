@@ -16,6 +16,7 @@
     "./rating": "./src/rating.ts",
     "./shareTone": "./src/shareTone.ts",
     "./clips": "./src/clips.ts",
+    "./mentions": "./src/mentions.ts",
     "./recentSearches": "./src/recentSearches.ts",
     "./hooks/useAlbumSearch": "./src/hooks/useAlbumSearch.ts",
     "./hooks/useRecalibration": "./src/hooks/useRecalibration.ts"

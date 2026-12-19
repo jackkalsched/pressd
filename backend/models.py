@@ -74,6 +74,8 @@ class PressUser(SQLModel, table=True):
     notify_ratings: bool = Field(default=True)
     # Someone liking your post or reply in a thread (push.notify_like).
     notify_likes: bool = Field(default=True)
+    # Someone @-mentioning you in a thread you can read (mentions.notify_mentions).
+    notify_mentions: bool = Field(default=True)
 
     # A verified phone number, for finding friends from contacts — stored only
     # as an HMAC under PHONE_HASH_KEY, never the number (backend/phone.py). Set
@@ -640,6 +642,8 @@ class Post(SQLModel, table=True):
     body: str
     kind: str = Field(default="user")   # 'user' | 'system' | 'review' | 'track_note'
     is_spoiler: bool = Field(default=False)
+    # JSON list of the user ids this post @-mentions, resolved server-side (mentions.py).
+    mention_ids: Optional[str] = None
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     edited_at: Optional[datetime] = None

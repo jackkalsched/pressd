@@ -341,10 +341,15 @@ export interface DiscussionPost {
   myVote: number
   /** Emoji reactions, most given first. */
   reactions: Reaction[]
+  /** Users the server resolved this post's @names to (readers of the room). */
+  mentions: MentionedUser[]
   author: PostAuthor | null
   canDelete: boolean
   canEdit: boolean
 }
+
+/** Someone a post @-mentions, as the composer's typeahead offers them. */
+export interface MentionedUser { id: number; name: string; avatarUrl: string | null }
 
 /** One emoji on a post: how many gave it, and whether you did. */
 export interface Reaction { emoji: string; count: number; mine: boolean }

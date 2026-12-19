@@ -100,6 +100,7 @@ def _notification_prefs(user: PressUser) -> dict:
         "reviews": user.notify_reviews,
         "ratings": user.notify_ratings,
         "likes": user.notify_likes,
+        "mentions": user.notify_mentions,
     }
 
 
@@ -120,7 +121,8 @@ def update_notification_prefs(
                         ("replies", "notify_replies"),
                         ("reviews", "notify_reviews"),
                         ("ratings", "notify_ratings"),
-                        ("likes", "notify_likes")):
+                        ("likes", "notify_likes"),
+                        ("mentions", "notify_mentions")):
         if key in data:
             if not isinstance(data[key], bool):
                 raise HTTPException(status_code=400, detail=f"{key} must be true or false")

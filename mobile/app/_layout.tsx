@@ -103,6 +103,8 @@ function RootNavigator() {
         case 'like':
         // A friend's review opens the record's room, as a reply does.
         case 'review':
+        // Someone @-mentioning you opens the room, as a reply does.
+        case 'mention':
           if (!data.subject_type) return
           router.push({
             pathname: '/thread/[subject]',

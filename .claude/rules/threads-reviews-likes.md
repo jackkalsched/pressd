@@ -1,6 +1,12 @@
 ---
 paths:
   - "backend/threads.py"
+  - "backend/mentions.py"
+  - "tests/test_mentions.py"
+  - "shared/src/mentions.ts"
+  - "frontend/src/components/Mentions.tsx"
+  - "frontend/src/hooks/useMentionPicker.tsx"
+  - "mobile/components/Mentions.tsx"
   - "backend/likes.py"
   - "backend/deps.py"
   - "backend/routers/discussions.py"
@@ -67,6 +73,27 @@ file is listed in the root `CLAUDE.md`'s index.
   `.claude/rules/profiles-social.md`).
 - Discussions are never in `routers/public.py`.
 
+## @-mentions (`backend/mentions.py`)
+
+- Typing `@` in a post or reply opens a typeahead (`GET /threads/{id}/mentionable?q=`,
+  `fetchMentionable`): people who can read the room whose names start with what's typed, friends
+  first, then everyone else, blocks either way and you left out, `MENTION_SUGGESTIONS` (8). Web's is a
+  list above the composer (arrows, Enter or Tab, Escape: `hooks/useMentionPicker.tsx`); iPhone's a row
+  of chips above the input (`components/Mentions.tsx`), on both the foot composer and a reply box.
+- **Only someone who can read the thread can be mentioned** (Jack, December 2026): the server
+  resolves the body's `@username`s on create and edit (`resolve_mentions`), keeping readers of the
+  room (`thread_access`), never the author or anyone blocked either way, the first `MAX_MENTIONS` (5)
+  in text order, as `Post.mention_ids` (JSON ids, no foreign key: a deleted account drops out on
+  read). Anyone else's @name stays plain text. Every post payload carries `mentions`
+  (`public_user`, minus anyone blocked with the viewer); both apps draw those @names as profile links
+  (`MentionText`, over `splitMentions`). A trailing "." is punctuation. `MENTION_RE` is restated in
+  `shared/src/mentions.ts`: change both. Reviews and mirrored copy comments aren't resolved.
+- **A reply starts addressed to the post's author** (`replyDraft`: "@name ", not on your own post,
+  not over something already typed, not for an older name that isn't a username; Jack, December 2026).
+- Each newly mentioned person gets a `mention` push (`notify_mentions`, "{name} mentioned you" / "On
+  {album}. Tap to see it.", opening the room). Not the post's author when the reply push already told
+  them, and an edit pushes only people it newly names.
+
 ## Who may read (`deps.thread_access` / `authorize_thread`)
 
 **A thread is readable only by someone who has rated that record** (any edition): a thread on a
@@ -116,7 +143,7 @@ iPhone's thread page takes `flight` and `art` params from the rating reveal: its
 
 Client functions (`shared/src/api.ts`): `resolveThread`, `fetchThreadPosts`, `createThreadPost`,
 `replyToPost`, `fetchReplies`, `votePost`, `reportPost`, `flagSpoiler`, `deletePost`,
-`fetchDiscussionFeed`, `fetchHeated`, `fetchThreadPreview`, `fetchPostAuthorRating`.
+`fetchDiscussionFeed`, `fetchHeated`, `fetchThreadPreview`, `fetchPostAuthorRating`, `fetchMentionable`.
 
 
 Web `pages/Thread.tsx` at `/thread/:subject` (wide: conversation plus a sticky record rail); iPhone

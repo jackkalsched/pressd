@@ -223,7 +223,7 @@ user's content applies it.
 
 - **Every push names its kind, and the recipient can switch each off.** `push.tokens_for_user(session,
   user_id, kind)` returns no tokens when `PressUser.notify_<kind>` is off (`NOTIFY_KINDS`:
-  recommendation, friend, reply, review, rating, like; default on). **A new kind adds a column, a
+  recommendation, friend, reply, review, rating, like, mention; default on). **A new kind adds a column, a
   `NOTIFY_KINDS` entry and a Settings row: never a bare token lookup.** FCM v1 via one HTTP call (no
   `firebase-admin`); a token identifies an install, not a person. Sends run on background tasks.
 - Push is for one person addressing another or a friend's real event: reply, recommendation, friend
@@ -234,7 +234,9 @@ user's content applies it.
   `like` (someone liking your post, reply or review: a thread up-vote or a feed like landing, never
   your own, an unlike, a down-vote or across a block; `push.notify_like` from `discussions.vote_post`
   and `social.toggle_like`; "{name} liked your post|reply|review" / "On {album}. Tap to see it.";
-  opens the room as a reply does; Jack, December 2026). Unliking and liking again sends again. Reply
+  opens the room as a reply does; Jack, December 2026), `mention` (someone @-mentioning you in a room
+  you can read, `mentions.notify_mentions`; `.claude/rules/threads-reviews-likes.md`; Settings row
+  "Mentions in discussions"). Unliking and liking again sends again. Reply
   and review pushes say "Tap to see what they said.", never the text.
 - The switches are `GET` / `PUT /users/me/notifications`, shown in iPhone Settings once iOS permission
   is granted. iPhone asks at launch (`components/NotifyPromptSheet.tsx`, "Want to receive
